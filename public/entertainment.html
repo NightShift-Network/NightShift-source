@@ -59,6 +59,14 @@
     .player-bar button:disabled { opacity: .5; cursor: default; }
     .player-bar strong { flex: 1; overflow: hidden; color: var(--text); text-align: center; font-size: 12px; font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
     .player iframe { width: 100%; height: 100%; flex: 1; border: 0; background: #000; }
+    .player-hint { position: absolute; left: 50%; top: 62px; transform: translateX(-50%); z-index: 2; display: flex; align-items: center; gap: 12px; width: min(560px, calc(100% - 24px)); padding: 12px 14px; border: 1px solid #4f6238; border-radius: 10px; background: #191e15f2; box-shadow: 0 12px 34px #000a; color: var(--text); font-size: 12px; line-height: 1.45; }
+    .player-hint[hidden] { display: none; }
+    .player-hint span { flex: 1; }
+    .player-hint-route { flex: none; padding: 8px 12px; border: 0; border-radius: 6px; background: var(--lime); color: #171a16; font: 600 11px var(--font); cursor: pointer; }
+    .player-hint-route:hover { background: #cdf79a; }
+    .player-hint-route:disabled { opacity: .6; cursor: default; }
+    .player-hint-dismiss { flex: none; width: 24px; height: 24px; padding: 0; border: 0; border-radius: 6px; background: transparent; color: #aab49f; font-size: 16px; line-height: 1; cursor: pointer; }
+    .player-hint-dismiss:hover { color: var(--lime); }
     footer { display: flex; justify-content: space-between; gap: 12px; padding-top: 15px; border-top: 1px solid #242723; color: #71776e; font: 9px var(--mono); letter-spacing: .06em; }
     footer span:last-child { color: #8f968a; }
     [hidden] { display: none !important; }
@@ -128,6 +136,11 @@
   <section id="game-player" class="player" aria-label="Interactive entertainment player" hidden>
     <div class="player-bar"><button id="player-back" type="button">← All interactive entertainment</button><strong id="player-title">Experience</strong><button id="player-proxy-route" type="button" aria-pressed="false">Route through browser</button></div>
     <iframe id="player-frame" title="Interactive entertainment" allow="autoplay; fullscreen; gamepad; pointer-lock" allowfullscreen></iframe>
+    <div id="player-blocked" class="player-hint" role="alert" hidden>
+      <span>This experience isn’t loading. Your network may be blocking it — try routing it through the NightShift browser.</span>
+      <button id="player-blocked-route" class="player-hint-route" type="button">Route through browser</button>
+      <button id="player-blocked-dismiss" class="player-hint-dismiss" type="button" aria-label="Dismiss">×</button>
+    </div>
   </section>
   <script src="https://cdn.jsdelivr.net/gh/luminsdk/script@latest/lumin.min.js"></script>
   <script>
@@ -141,6 +154,9 @@
     const playerFrame = document.querySelector("#player-frame");
     const playerTitle = document.querySelector("#player-title");
     const proxyRouteButton = document.querySelector("#player-proxy-route");
+    const playerHint = document.querySelector("#player-blocked");
+    const playerHintRoute = document.querySelector("#player-blocked-route");
+    const playerHintDismiss = document.querySelector("#player-blocked-dismiss");
     let activeGame = null;
     let proxiedPlayback = false;
     let playerBrowserFrame = null;
@@ -156,6 +172,9 @@
     let browserControllerPromise = null;
     let fallbackFrame = null;
     let nativeFetch = window.fetch.bind(window);
+    let frameLoaded = false;
+    let blockHintTimer = null;
+    const BLOCK_HINT_DELAY = 7000;
 
     function reportError(error) {
       console.error("LuminSDK error:", error);
@@ -405,6 +424,7 @@
         activeGame = game;
         proxiedPlayback = false;
         updateProxyRouteButton();
+        scheduleBlockHint();
       } catch (error) {
         reportError(error);
       }
@@ -418,6 +438,32 @@
         ? "Play the current experience directly without routing it through the NightShift browser"
         : "Play the current experience through the NightShift browser";
     }
+
+    function hideBlockHint() {
+      clearTimeout(blockHintTimer);
+      blockHintTimer = null;
+      playerHint.hidden = true;
+    }
+
+    // A direct game iframe that never fires "load" within the delay is most
+    // often blocked by the network (embedding refused or the connection hangs),
+    // which is exactly what routing through the NightShift browser fixes. Nudge
+    // the user toward the fix instead of leaving them on a blank frame.
+    function scheduleBlockHint() {
+      clearTimeout(blockHintTimer);
+      playerHint.hidden = true;
+      frameLoaded = false;
+      blockHintTimer = setTimeout(() => {
+        if (!frameLoaded && !proxiedPlayback && !player.hidden) playerHint.hidden = false;
+      }, BLOCK_HINT_DELAY);
+    }
+
+    playerFrame.addEventListener("load", () => { frameLoaded = true; });
+    playerHintDismiss.addEventListener("click", () => { playerHint.hidden = true; });
+    playerHintRoute.addEventListener("click", () => {
+      playerHint.hidden = true;
+      if (!proxiedPlayback) proxyRouteButton.click();
+    });
 
     proxyRouteButton.addEventListener("click", async () => {
       if (!activeGame) return;
@@ -445,10 +491,12 @@
       } finally {
         proxyRouteButton.disabled = false;
         updateProxyRouteButton();
+        if (proxiedPlayback) hideBlockHint(); else scheduleBlockHint();
       }
     });
 
     function closePlayer() {
+      hideBlockHint();
       playerFrame.src = "about:blank";
       player.hidden = true;
       activeGame = null;
