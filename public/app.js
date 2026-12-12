@@ -626,12 +626,19 @@
     const currentAlternate = currentPreferred === "libcurl" ? "epoxy" : "libcurl";
     const alternateLabel = currentAlternate === "epoxy" ? "Epoxy" : "libcurl";
     const aiSite = Boolean(currentHost && AI_HOSTS.has(currentHost));
+    const onionSite = Boolean(currentHost && /\.onion$/i.test(currentHost));
     pageLoadingNote.textContent = current?.slowLoading
-      ? aiSite
-        ? `AI apps stream replies over WebSockets. Try ${alternateLabel} if this stays here.`
-        : "Still loading. Large sites can take a moment; the alternate transport may help."
-      : "Large sites can take a moment.";
-    alternateTransportButton.hidden = !current?.slowLoading;
+      ? onionSite
+        ? "Onion sites route through the Tor network and can be slow. Hang tight — this usually takes longer than a normal site."
+        : aiSite
+          ? `AI apps stream replies over WebSockets. Try ${alternateLabel} if this stays here.`
+          : "Still loading. Large sites can take a moment; the alternate transport may help."
+      : onionSite
+        ? "Connecting through the Tor network — onion sites can take a while to load."
+        : "Large sites can take a moment.";
+    // Switching transport can't help an onion site: both transports terminate
+    // at the same server-side Tor route, so hide the retry for .onion.
+    alternateTransportButton.hidden = !current?.slowLoading || onionSite;
     alternateTransportButton.textContent = `Retry with ${alternateLabel}`;
     const historyIndex = current?.historyIndex ?? -1;
     backButton.disabled = !current?.url || historyIndex <= 0;
