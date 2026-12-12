@@ -1,0 +1,46 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+## Read AGENTS.md first
+
+`AGENTS.md` is the authoritative contributor guide and is intentionally detailed. It covers UI feature contracts, the `nightshift://` internal pages, the service-worker bypass rules, the plugin manifest contract, external-asset policy, and the publish workflow with its failure recovery. Treat the items below as the quick map; defer to `AGENTS.md` when making changes that touch those areas, and keep its invariants in sync with `README.md`.
+
+## Commands
+
+- `npm install` — install dependencies.
+- `npm start` — run the server on port 3000 (`PORT=8080 npm start` to change). Open `http://localhost:3000`.
+- `npm run build:proxy -- /path/to/output` — generate the minified/obfuscated distribution into a **separate** output dir (the script refuses to write into the source root).
+- `npm run publish:proxy` / `./publish.sh` — build and push the distribution to `NightShift-Network/NightShift-proxy` (requires `PROXY_REPO_TOKEN` in an ignored `.env`).
+- `docker compose up --build` — run containerized; binds `127.0.0.1:${NIGHTSHIFT_PORT:-3005}` and mounts `../NightShift-data/plugins` read-only.
+
+There is **no lint and no test framework configured**. Verify changes manually in the browser. If you add tests, put them under `tests/` and document the command.
+
+## Architecture
+
+NightShift is a self-hosted web proxy ("browser after dark") built on MercuryWorkshop's Scramjet + Wisp stack. The whole app is one small Express server plus a static frontend; there is no build step for local development — `public/` is served verbatim.
+
+**Server (`server.js`, ES modules).** A single file that:
+- Static-serves the Scramjet runtime, controller, and the Epoxy/libcurl transports straight out of `node_modules` (`/scram`, `/controller`, `/epoxy`, `/libcurl`), plus `public/`.
+- Handles the `/wisp/` WebSocket upgrade via `wisp-js` — this is the actual proxy transport. All destination traffic exits from the NightShift host. Only `/wisp/` upgrades are accepted; everything else is destroyed.
+- Serves `GET /api/plugins` by scanning the plugins directory (`NIGHTSHIFT_PLUGINS_DIR`, default sibling `../NightShift-data/plugins`), and static-serves `/plugins`. Plugin discovery, manifest validation, and the asset-URL sanitization all live in this handler.
+- Sets `Cross-Origin-Opener-Policy: same-origin` but **deliberately omits COEP** — `require-corp`/`credentialless` breaks the interactive-entertainment iframes. Don't reintroduce COEP (server, proxy, or Nginx).
+- Tunes Wisp DNS (public resolvers, IPv4-first, long TTL) via `WISP_DNS_SERVERS`. Note: do **not** enable a per-host stream limit — the upstream wisp-js implementation crashes the server.
+
+**Frontend (`public/`).** Plain, dependency-light files:
+- `index.html` + `style.css` + `app.js` (~1900 lines) — the proxy UI: sidebar Browser/Play/Cloak sections, multi-tab browsing, address bar, bookmarks, history, quick switcher, settings, diagnostics, and plugins. State persists in `localStorage` (bookmarks, history capped at 500, per-site transport prefs under `nightshift-site-transports`, plugin enable/disable, settings). `app.js` decodes the proxied frame's real destination out of its Scramjet URL to drive tab history/titles and in-frame Back/Forward.
+- `sw.js` — Scramjet service worker. Routes same-origin Scramjet requests; proxies only static cross-origin subresources (image/font/audio/video/track) from active proxied frames; passes scripts/styles/workers/API calls **direct**. This direct path is what keeps the interactive-entertainment SDK working — preserve it.
+- `entertainment.html` — standalone full-page "Interactive Entertainment" catalog/player using LuminSDK in headless mode (custom UI, with a Scramjet-based browser fallback when the direct catalog fails). Independent of the main proxy UI.
+- `404.html`, `fonts.css` (self-hosted DM Sans/DM Mono), `images/`, `fonts/`.
+
+**`nightshift://` internal pages.** `app.js` holds an allowlist of app-internal routes (newtab, settings, history, bookmarks, plugins, about, privacy, diagnostics, shortcuts, help). The allowlist, the bottom navigation in `index.html`, the `nightshift://shortcuts` list, and the `keydown` handler must stay mutually in sync.
+
+**Scripts (`scripts/`).** `publish-proxy.mjs` copies git-tracked files (minus `AGENTS.md`, itself, `.github/`) into an output dir, minifying HTML/CSS and obfuscating JS, and writes `SOURCE_COMMIT.txt`. `sync-proxy.mjs` clones `NightShift-proxy`, applies the build, and pushes using a temporary git askpass helper fed from `PROXY_REPO_TOKEN`.
+
+## Source vs. distribution
+
+This repo (`NightShift-source`) is the readable canonical source. The published `NightShift-proxy` repo is **generated output** — obfuscated/minified to be harder for web filters to fingerprint. Never hand-edit generated files or copy them back; make the change here and publish. Commit source changes before publishing so `SOURCE_COMMIT.txt` matches.
+
+## Conventions
+
+Two-space indent across JS/JSON/HTML/CSS. Server uses ES modules. `camelCase` in JS, kebab-case for CSS classes/IDs. Keep dependencies minimal and reuse the existing `localStorage` patterns. The bookmarks bar stays hidden when the saved list is empty. Short imperative commit subjects. Secrets (notably `PROXY_REPO_TOKEN`) stay out of source — only in the git-ignored `.env`.

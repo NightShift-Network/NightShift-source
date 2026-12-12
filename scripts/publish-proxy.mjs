@@ -19,7 +19,7 @@ if (outputDir === sourceRoot || outputDir.startsWith(`${sourceRoot}${path.sep}`)
 const trackedFiles = execFileSync("git", ["ls-files", "-z"], { cwd: sourceRoot, encoding: "utf8" })
   .split("\0")
   .filter(Boolean)
-  .filter(file => file !== "AGENTS.md" && file !== "scripts/publish-proxy.mjs" && !file.startsWith(".github/"));
+  .filter(file => file !== "AGENTS.md" && file !== "CLAUDE.md" && file !== "scripts/publish-proxy.mjs" && !file.startsWith(".github/"));
 const desiredFiles = new Set([...trackedFiles, "README.md", "SOURCE_COMMIT.txt"]);
 mkdirSync(outputDir, { recursive: true });
 let existingFiles = [];
