@@ -315,9 +315,14 @@
       if (firstSlash === -1) return "";
       const secondSlash = afterMarker.indexOf("/", firstSlash + 1);
       if (secondSlash === -1) return "";
-      const encoded = afterMarker.slice(secondSlash + 1);
-      const decoded = window.$scramjetController?.config?.codec?.decode(encoded);
-      return decoded && /^(https?:|about:)/i.test(decoded) ? decoded : "";
+      // The destination is percent-encoded, so a literal "?" or "#" is
+      // Scramjet's own: "?" starts its internal parameters ($io, $rfp, …),
+      // which must not leak into the recorded URL, and "#" the real fragment.
+      const [beforeHash, hash = ""] = afterMarker.slice(secondSlash + 1).split("#");
+      const codec = window.$scramjetController?.config?.codec;
+      const decoded = codec?.decode(beforeHash.split("?")[0]);
+      if (!decoded || !/^(https?:|about:)/i.test(decoded)) return "";
+      return hash ? `${decoded}#${codec.decode(hash)}` : decoded;
     } catch {
       return "";
     }
@@ -1259,10 +1264,156 @@
     return new window.LibcurlTransport.LibcurlClient({ wisp: `${location.protocol === "https:" ? "wss:" : "ws:"}//${location.host}/wisp/` });
   }
 
+  // Scramjet stringifies a missing history URL, so a page calling
+  // history.replaceState(state, "") lands on "/undefined", which Back then
+  // reopens (DuckDuckGo treats that path as a search). Pass the current URL.
+  function fixHistoryUrls(client) {
+    client.Proxy(["History.prototype.pushState", "History.prototype.replaceState"], {
+      apply(ctx) {
+        if (ctx.args.length < 2 || (ctx.args[2] !== undefined && ctx.args[2] !== null)) return;
+        ctx.args[2] = (client.box.histories.get(ctx.this) || client).url.href;
+      },
+    });
+  }
+
+  // Browsers fetch <a download> links without consulting the service worker,
+  // so proxied ones would hit the NightShift server and fail. Load them as
+  // navigations instead, tagged through Scramjet's $dest parameter so the
+  // response hook can turn them into attachments.
+  const DOWNLOAD_DESTINATION = "nightshift-download:";
+
+  function saveProxiedLink(client, url, filename) {
+    if (/^(blob|data):/i.test(url)) {
+      // Object URLs are created on this origin; Scramjet only masks them.
+      const link = document.createElement("a");
+      link.href = /^blob:/i.test(url) ? `blob:${location.origin}${new URL(url.slice(5)).pathname}` : url;
+      link.download = filename;
+      link.click();
+      return;
+    }
+    const target = new URL(client.rewriteUrl(url, { destination: DOWNLOAD_DESTINATION + filename }));
+    // Scramjet derives the Referer from this still-encoded page address.
+    target.searchParams.set("$rfs", client.global.location.href);
+    const loader = document.createElement("iframe");
+    loader.hidden = true;
+    loader.src = target.href;
+    document.body.append(loader);
+    setTimeout(() => loader.remove(), 300_000);
+  }
+
+  function interceptDownloadLinks(client, win) {
+    // Use this realm's unhooked methods so the page cannot observe them.
+    const { addEventListener, removeEventListener } = EventTarget.prototype;
+    const { getAttribute, setAttribute, removeAttribute } = Element.prototype;
+    const isDownloadLink = node => node?.localName === "a" && node.hasAttribute("download") && /^(https?|blob|data):/i.test(node.href);
+
+    const onCapture = event => {
+      if (event.button || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+      const link = event.composedPath().find(isDownloadLink);
+      if (!link) return;
+      const target = event.currentTarget;
+      const { preventDefault, stopPropagation, stopImmediatePropagation } = event;
+      let cancelled = false;
+      let handled = false;
+      const save = () => {
+        if (handled || event.defaultPrevented) return;
+        handled = true;
+        const url = link.href;
+        const filename = link.getAttribute("download") || "";
+        if (event.cancelable) preventDefault.call(event);
+        else {
+          // Scripts may dispatch a click that cannot be cancelled. Drop the
+          // href until the dispatch ends so the browser has nothing to follow.
+          const href = getAttribute.call(link, "href");
+          removeAttribute.call(link, "href");
+          setTimeout(() => setAttribute.call(link, "href", href), 0);
+        }
+        // Wait for the dispatch to end: a handler that stopped propagation may
+        // still cancel the click afterwards.
+        setTimeout(() => {
+          if (cancelled) return;
+          try {
+            saveProxiedLink(client, url, filename);
+          } catch (error) {
+            console.error(error);
+            notify("Could not download this file.");
+          }
+        }, 0);
+      };
+      // Registered per click so it runs after the page's own listeners.
+      addEventListener.call(target, "click", save, { once: true });
+      setTimeout(() => removeEventListener.call(target, "click", save), 0);
+      event.preventDefault = () => { cancelled = event.cancelable; preventDefault.call(event); };
+      event.stopPropagation = () => { stopPropagation.call(event); save(); };
+      event.stopImmediatePropagation = () => { stopImmediatePropagation.call(event); save(); };
+    };
+    addEventListener.call(win, "click", onCapture, true);
+
+    // Download helpers often click a link that was never added to the page, so
+    // its event does not reach the window.
+    const watchDetached = {
+      apply(ctx) {
+        const node = ctx.this;
+        if (!isDownloadLink(node) || node.isConnected) return;
+        addEventListener.call(node, "click", onCapture, true);
+        try { ctx.call(); } finally { removeEventListener.call(node, "click", onCapture, true); }
+      },
+    };
+    client.Proxy("HTMLElement.prototype.click", watchDetached);
+    client.Proxy("EventTarget.prototype.dispatchEvent", watchDetached);
+  }
+
+  function installFrameHooks(browserFrame) {
+    const { Tap } = window.$scramjet;
+    const { init, fetch: fetchHooks } = browserFrame.hooks;
+    Tap.tap(init.post, ({ window: win, client }) => {
+      fixHistoryUrls(client);
+      interceptDownloadLinks(client, win);
+    });
+
+    const downloads = new WeakMap();
+    Tap.tap(fetchHooks.intercept, ({ parsed }) => {
+      if (!parsed.destination.startsWith(DOWNLOAD_DESTINATION)) return;
+      downloads.set(parsed, parsed.destination);
+      // Send the request as an ordinary navigation (headers and cookies)…
+      parsed.destination = "document";
+    });
+    Tap.tap(fetchHooks.preresponse, ({ parsed }) => {
+      // …but keep Scramjet from rewriting the file that comes back.
+      if (downloads.has(parsed)) parsed.destination = "";
+    });
+    Tap.tap(fetchHooks.response, ({ parsed }, { response }) => {
+      const marker = downloads.get(parsed);
+      if (!marker) return;
+      const redirect = response.status >= 300 && response.status < 400 && response.headers.get("location");
+      if (redirect) {
+        const next = new URL(redirect);
+        next.searchParams.set("$dest", marker);
+        response.headers.set("location", next.href);
+        return;
+      }
+      if (response.status < 200 || response.status >= 300) {
+        notify(`Download failed (${response.status}).`);
+        response.status = 204;
+        response.statusText = "No Content";
+        response.body = null;
+        return;
+      }
+      const disposition = response.headers.get("content-disposition") || "";
+      if (/^\s*attachment/i.test(disposition) && /filename/i.test(disposition)) return;
+      let filename = marker.slice(DOWNLOAD_DESTINATION.length) || parsed.url.pathname.split("/").pop() || "download";
+      try { filename = decodeURIComponent(filename); } catch {}
+      const encoded = encodeURIComponent(filename.replace(/[\\/]/g, "_")).replace(/['()*]/g, char => `%${char.charCodeAt(0).toString(16).toUpperCase()}`);
+      response.headers.set("content-disposition", `attachment; filename*=UTF-8''${encoded}`);
+    });
+  }
+
   async function getBrowserFrame(tab) {
     if (!tab.browserFrame) {
       const controller = await getBrowserController();
-      tab.browserFrame = controller.createFrame(tab.frame);
+      const browserFrame = controller.createFrame(tab.frame);
+      installFrameHooks(browserFrame);
+      tab.browserFrame = browserFrame;
     }
     return tab.browserFrame;
   }
