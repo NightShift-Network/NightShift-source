@@ -139,7 +139,7 @@ Options:
   --plugins list|ls        List installed plugin stores and their Git origins
   --plugin-url URL        Add a plugin store Git URL and install it (repeatable)
   --remove-plugin [NAME]  Remove one installed plugin store (prompts when NAME is omitted)
-  --tor                   Enable onion-only routing with a bundled Tor sidecar
+  --tor                   Enable onion-only routing with a bundled Tor sidecar (default)
   --no-tor                Disable onion routing and remove the Tor sidecar
   --tor-socks HOST:PORT   Enable onion routing via an existing Tor SOCKS proxy
   --start                 Start the container
@@ -677,9 +677,11 @@ fi
 PORT=$((10#$PORT))
 
 # Resolve onion-routing configuration. A --tor* flag overrides the saved state;
-# otherwise the last saved choice is kept. TOR_SIDECAR selects the bundled Tor
-# container (reached at tor:9050); TOR_SOCKS_VALUE is the SOCKS endpoint passed
-# to the app, and empty disables onion routing entirely.
+# otherwise the last saved choice is kept, and a never-configured install
+# defaults to the bundled Tor sidecar (onion routing is on by default, and
+# --no-tor turns it off). TOR_SIDECAR selects the bundled Tor container
+# (reached at tor:9050); TOR_SOCKS_VALUE is the SOCKS endpoint passed to the
+# app, and empty disables onion routing entirely.
 TOR_SIDECAR="no"
 TOR_SOCKS_VALUE=""
 case "$TOR_CHOICE" in
@@ -699,10 +701,16 @@ case "$TOR_CHOICE" in
     ;;
   off) : ;;
   *)
-    if [[ "$(read_saved_tor_sidecar || true)" == yes ]]; then
+    saved_tor_sidecar="$(read_saved_tor_sidecar || true)"
+    saved_tor_socks="$(read_saved_tor_socks || true)"
+    if [[ $saved_tor_sidecar == yes ]]; then
       TOR_SIDECAR="yes"; TOR_SOCKS_VALUE="tor:9050"
+    elif [[ -n $saved_tor_socks ]]; then
+      TOR_SOCKS_VALUE="$saved_tor_socks"            # saved external endpoint
+    elif [[ $saved_tor_sidecar == no ]]; then
+      :                                             # explicitly disabled before
     else
-      TOR_SOCKS_VALUE="$(read_saved_tor_socks || true)"
+      TOR_SIDECAR="yes"; TOR_SOCKS_VALUE="tor:9050" # never configured: default on
     fi
     ;;
 esac

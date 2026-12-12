@@ -43,13 +43,13 @@ sudo ./setup.sh --update
 
 ### Tor onion sites
 
-NightShift can route `.onion` destinations through Tor while leaving all other traffic direct. Enable it with a bundled Tor sidecar:
+NightShift routes `.onion` destinations through Tor while leaving all other traffic direct. A bundled Tor sidecar is **enabled by default**; the installer starts it automatically. To disable onion routing:
 
 ```sh
-sudo ./setup.sh --tor
+sudo ./setup.sh --no-tor
 ```
 
-Use `sudo ./setup.sh --tor-socks HOST:PORT` to route through an existing Tor SOCKS proxy instead, or `sudo ./setup.sh --no-tor` to turn it off. NightShift runs in a container, so `HOST` must be reachable from inside it: for a Tor daemon running on the host use `host.docker.internal:9050` (not `127.0.0.1`, which is the container itself); for Tor in another container, use that container's name. Only `.onion` traffic uses Tor, and onion requests fail closed if Tor is unreachable. Server-side Tor does not anonymize your connection to NightShift.
+Use `sudo ./setup.sh --tor-socks HOST:PORT` to route through an existing Tor SOCKS proxy instead, or `sudo ./setup.sh --tor` to re-enable the bundled sidecar after disabling it. NightShift runs in a container, so `HOST` must be reachable from inside it: for a Tor daemon running on the host use `host.docker.internal:9050` (not `127.0.0.1`, which is the container itself); for Tor in another container, use that container's name. Only `.onion` traffic uses Tor, and onion requests fail closed if Tor is unreachable. Server-side Tor does not anonymize your connection to NightShift.
 
 ### Plugins
 
