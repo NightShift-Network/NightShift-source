@@ -342,11 +342,28 @@
   // Poll the active frame's location: full navigations fire the iframe "load"
   // event, but SPA history.pushState changes do not, and those are common.
   function startFrameWatcher(tab) {
+    // Only the active tab needs a running watcher; stop any others so their
+    // intervals do not keep firing for the lifetime of a background tab.
+    tabs.forEach(other => { if (other !== tab) clearInterval(other.locationTimer); });
     clearInterval(tab.locationTimer);
     tab.locationTimer = setInterval(() => {
       if (tab.id !== activeId || !tab.url || isInternalUrl(tab.url)) return;
       const dest = decodeFrameUrl(tab.frame);
-      if (!dest || dest === tab.frameUrl) return;
+      if (!dest) return;
+      if (dest === tab.frameUrl) {
+        // The URL has not changed, but an SPA may have set its document title
+        // after we recorded the navigation while the title was still empty.
+        if (tab.title === "Loading…") {
+          let lateTitle = "";
+          try { lateTitle = tab.frame.contentDocument?.title?.trim() || ""; } catch {}
+          if (lateTitle) {
+            tab.title = lateTitle;
+            updateHistoryVisitTitle(tab.historyEntryIds?.[tab.historyIndex], lateTitle);
+            render();
+          }
+        }
+        return;
+      }
       const wasLoading = tab.loading;
       recordFrameDestination(tab, dest);
       if (!wasLoading) {
@@ -583,8 +600,12 @@
     const internalSettings = current?.url === INTERNAL_SETTINGS;
     const internalNewTab = !current?.url || current.url === INTERNAL_NEW_TAB;
     const internalRoute = Boolean(current?.url && isInternalUrl(current.url));
+    const settingsWasOpen = !settingsDialog.hidden;
     settingsDialog.hidden = !internalSettings;
-    if (internalSettings) populateSettings();
+    // Populate only when the dialog first opens. render() also runs for
+    // unrelated updates (e.g. a background tab finishing its load), and
+    // re-populating then would discard edits the user is making in the form.
+    if (internalSettings && !settingsWasOpen) populateSettings();
     internalPage.hidden = !internalRoute || internalNewTab || internalSettings;
     internalPage.classList.toggle("is-visible", !internalPage.hidden);
     if (!internalPage.hidden) {
@@ -1632,6 +1653,10 @@
       autoCloak,
     };
     try { localStorage.setItem("nightshift-cloak-settings", JSON.stringify(cloakSettings)); } catch {}
+    if (["about:blank", "blob"].includes(favoriteCloakModeSelect.value)) favoriteCloakMode = favoriteCloakModeSelect.value;
+    try { localStorage.setItem("nightshift-favorite-cloak-mode", favoriteCloakMode); } catch {}
+    if (["none", "about:blank", "blob"].includes(cloakModeSelect.value)) cloakMode = cloakModeSelect.value;
+    try { localStorage.setItem("nightshift-cloak-mode", cloakMode); } catch {}
     searchSettings = { engine, endpoint };
     try { localStorage.setItem("nightshift-search-settings", JSON.stringify(searchSettings)); } catch {}
     updateSearchPlaceholder();
@@ -1701,9 +1726,13 @@
     }
   }
   document.querySelector("#open-cloaked").addEventListener("click", () => {
-    cloakMode = cloakModeSelect.value;
-    cloakSettings = { title: cloakTitleInput.value, icon: cloakIconInput.value, redirect: cloakRedirectInput.value };
-    openCloaked(cloakMode, cloakSettings);
+    // Launch with the live form values without overwriting the saved cloak
+    // settings in memory (which would drop autoCloak until the next reload).
+    openCloaked(cloakModeSelect.value, {
+      title: cloakTitleInput.value,
+      icon: cloakIconInput.value,
+      redirect: cloakRedirectInput.value,
+    });
   });
   cloakTabButton.addEventListener("click", () => openCloaked(favoriteCloakMode));
   function enterFullscreenMode() {
