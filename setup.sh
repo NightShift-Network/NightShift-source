@@ -19,6 +19,8 @@ PORT_ARG=""
 YES="no"
 INTERACTIVE="no"
 DELETE_CERTIFICATE="no"
+TOR_CHOICE=""
+TOR_SOCKS_ARG=""
 
 add_domains() {
   local input="$1"
@@ -68,6 +70,42 @@ validate_port() {
   [[ $p =~ ^[0-9]+$ ]] && (( 10#$p >= 1024 && 10#$p <= 65535 ))
 }
 
+validate_tor_socks() {
+  local v="$1" host port
+  [[ $v == *:* ]] || return 1
+  host="${v%:*}"
+  port="${v##*:}"
+  [[ -n $host ]] || return 1
+  [[ $port =~ ^[0-9]+$ ]] && (( 10#$port >= 1 && 10#$port <= 65535 ))
+}
+
+read_saved_tor_sidecar() {
+  [[ -f $ENV_FILE ]] && sed -n 's/^NIGHTSHIFT_TOR_SIDECAR=//p' "$ENV_FILE" | tail -n 1
+}
+
+read_saved_tor_socks() {
+  [[ -f $ENV_FILE ]] && sed -n 's/^NIGHTSHIFT_TOR_SOCKS=//p' "$ENV_FILE" | tail -n 1
+}
+
+# Writes the resolved Tor keys into the env file, preserving everything else.
+write_tor_env() {
+  local tmp
+  tmp="$(mktemp)"
+  if [[ -f $ENV_FILE ]]; then
+    awk '!/^(NIGHTSHIFT_TOR_SOCKS|NIGHTSHIFT_TOR_SIDECAR)=/' "$ENV_FILE" > "$tmp"
+  fi
+  printf 'NIGHTSHIFT_TOR_SIDECAR=%s\nNIGHTSHIFT_TOR_SOCKS=%s\n' "$TOR_SIDECAR" "$TOR_SOCKS_VALUE" >> "$tmp"
+  install -m 600 "$tmp" "$ENV_FILE"
+  rm -f "$tmp"
+}
+
+# Removes the Tor sidecar container when onion routing is not using it.
+remove_tor_sidecar() {
+  if [[ $TOR_SIDECAR != yes ]] && command -v docker >/dev/null 2>&1; then
+    docker rm -f nightshift-tor >/dev/null 2>&1 || true
+  fi
+}
+
 usage() {
   cat <<'HELP'
 NightShift VPS setup
@@ -101,6 +139,9 @@ Options:
   --plugins list|ls        List installed plugin stores and their Git origins
   --plugin-url URL        Add a plugin store Git URL and install it (repeatable)
   --remove-plugin [NAME]  Remove one installed plugin store (prompts when NAME is omitted)
+  --tor                   Enable onion-only routing with a bundled Tor sidecar
+  --no-tor                Disable onion routing and remove the Tor sidecar
+  --tor-socks HOST:PORT   Enable onion routing via an existing Tor SOCKS proxy
   --start                 Start the container
   --stop                  Stop the container
   --restart               Restart the container
@@ -174,6 +215,12 @@ while (($#)); do
         MODE="delete_cert"
       fi
       shift
+      ;;
+    --tor) TOR_CHOICE="sidecar"; shift ;;
+    --no-tor|--tor-off) TOR_CHOICE="off"; shift ;;
+    --tor-socks)
+      [[ $# -ge 2 ]] || { echo "--tor-socks needs a HOST:PORT value" >&2; exit 2; }
+      TOR_CHOICE="external"; TOR_SOCKS_ARG="$2"; shift 2
       ;;
     --help|-h) usage; exit 0 ;;
     *) echo "Unknown option: $1" >&2; usage >&2; exit 2 ;;
@@ -629,7 +676,41 @@ if ! validate_port "$PORT"; then
 fi
 PORT=$((10#$PORT))
 
+# Resolve onion-routing configuration. A --tor* flag overrides the saved state;
+# otherwise the last saved choice is kept. TOR_SIDECAR selects the bundled Tor
+# container (reached at tor:9050); TOR_SOCKS_VALUE is the SOCKS endpoint passed
+# to the app, and empty disables onion routing entirely.
+TOR_SIDECAR="no"
+TOR_SOCKS_VALUE=""
+case "$TOR_CHOICE" in
+  sidecar) TOR_SIDECAR="yes"; TOR_SOCKS_VALUE="tor:9050" ;;
+  external)
+    if ! validate_tor_socks "$TOR_SOCKS_ARG"; then
+      echo "--tor-socks must be HOST:PORT with a port from 1 through 65535." >&2
+      exit 2
+    fi
+    tor_socks_host="${TOR_SOCKS_ARG%:*}"
+    if [[ $tor_socks_host == 127.0.0.1 || $tor_socks_host == localhost || $tor_socks_host == ::1 || $tor_socks_host == "[::1]" ]]; then
+      echo "A loopback address ($tor_socks_host) refers to the NightShift container itself, not the host." >&2
+      echo "For a Tor daemon on the host use host.docker.internal:${TOR_SOCKS_ARG##*:}; for a bundled Tor sidecar use --tor instead." >&2
+      exit 2
+    fi
+    TOR_SOCKS_VALUE="$TOR_SOCKS_ARG"
+    ;;
+  off) : ;;
+  *)
+    if [[ "$(read_saved_tor_sidecar || true)" == yes ]]; then
+      TOR_SIDECAR="yes"; TOR_SOCKS_VALUE="tor:9050"
+    else
+      TOR_SOCKS_VALUE="$(read_saved_tor_socks || true)"
+    fi
+    ;;
+esac
+
 COMPOSE=(docker compose --project-name nightshift --env-file "$ENV_FILE" -f "$SCRIPT_DIR/compose.yaml")
+[[ $TOR_SIDECAR == yes ]] && COMPOSE+=(--profile tor)
+TARGET_SERVICES=(nightshift)
+[[ $TOR_SIDECAR == yes ]] && TARGET_SERVICES+=(tor)
 
 data_directory="$SCRIPT_DIR/../NightShift-data"
 plugin_directory="$data_directory/plugins"
@@ -731,6 +812,8 @@ case "$MODE" in
     "${git_cmd[@]}" pull --ff-only
     update_plugin_stores
     [[ -f $ENV_FILE ]] || { printf 'NIGHTSHIFT_PORT=%s\n' "$PORT" > "$ENV_FILE"; chmod 600 "$ENV_FILE"; }
+    write_tor_env
+    remove_tor_sidecar
     "${COMPOSE[@]}" up -d --build
     exit 0
     ;;
@@ -807,17 +890,17 @@ case "$MODE" in
     ;;
   start)
     command -v docker >/dev/null || { echo "Docker is not installed; run setup first." >&2; exit 1; }
-    "${COMPOSE[@]}" start nightshift
+    "${COMPOSE[@]}" start "${TARGET_SERVICES[@]}"
     exit 0
     ;;
   stop)
     command -v docker >/dev/null || { echo "Docker is not installed; run setup first." >&2; exit 1; }
-    "${COMPOSE[@]}" stop nightshift
+    "${COMPOSE[@]}" stop "${TARGET_SERVICES[@]}"
     exit 0
     ;;
   restart)
     command -v docker >/dev/null || { echo "Docker is not installed; run setup first." >&2; exit 1; }
-    "${COMPOSE[@]}" restart nightshift
+    "${COMPOSE[@]}" restart "${TARGET_SERVICES[@]}"
     exit 0
     ;;
   logs)
@@ -955,6 +1038,7 @@ printf 'NIGHTSHIFT_PORT=%s\nNIGHTSHIFT_DOMAIN=%s\nNIGHTSHIFT_DOMAINS="%s"\nNIGHT
   "$PORT" "$PRIMARY_DOMAIN" "${DOMAINS[*]}" "$EMAIL" >> "$tmp_env"
 install -m 600 "$tmp_env" "$ENV_FILE"
 rm -f "$tmp_env"
+write_tor_env
 
 # A previous manual setup may have put this hostname in Ubuntu's default site.
 # Preserve a backup and disable only that file when it contains no other named
@@ -1038,9 +1122,15 @@ if ss -ltnH "sport = :$PORT" 2>/dev/null | grep -q .; then
   fi
 fi
 
+remove_tor_sidecar
 "${COMPOSE[@]}" up -d --build
 curl --fail --silent --show-error --retry 12 --retry-connrefused --retry-delay 2 \
   "http://127.0.0.1:$PORT/" -o /dev/null
+if [[ $TOR_SIDECAR == yes ]]; then
+  echo "Onion routing is enabled via the bundled Tor sidecar (tor:9050)."
+elif [[ -n $TOR_SOCKS_VALUE ]]; then
+  echo "Onion routing is enabled via Tor SOCKS at $TOR_SOCKS_VALUE."
+fi
 
 write_http_site() {
   local target="$1"

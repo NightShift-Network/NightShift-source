@@ -41,6 +41,16 @@ sudo ./setup.sh --update
 
 `--update` fast-forwards the checkout and rebuilds the container; it requires a clean Git working tree. To remove the container and Nginx site, run `sudo ./setup.sh --remove`. Add `--delete-certificate` to remove its Let's Encrypt certificate too.
 
+### Tor onion sites
+
+NightShift can route `.onion` destinations through Tor while leaving all other traffic direct. Enable it with a bundled Tor sidecar:
+
+```sh
+sudo ./setup.sh --tor
+```
+
+Use `sudo ./setup.sh --tor-socks HOST:PORT` to route through an existing Tor SOCKS proxy instead, or `sudo ./setup.sh --no-tor` to turn it off. NightShift runs in a container, so `HOST` must be reachable from inside it: for a Tor daemon running on the host use `host.docker.internal:9050` (not `127.0.0.1`, which is the container itself); for Tor in another container, use that container's name. Only `.onion` traffic uses Tor, and onion requests fail closed if Tor is unreachable. Server-side Tor does not anonymize your connection to NightShift.
+
 ### Plugins
 
 Plugin stores are trusted Git repositories installed beside the checkout in `NightShift-data/plugins/` and mounted read-only in the container. Add stores with `sudo ./setup.sh --plugins` or `sudo ./setup.sh --plugin-url GIT_URL`; list them with `sudo ./setup.sh --plugins list` and remove one with `sudo ./setup.sh --remove-plugin STORE_NAME`.

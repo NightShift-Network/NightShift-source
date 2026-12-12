@@ -1182,7 +1182,12 @@
       if (INTERNAL_URLS.includes(route)) return route;
     }
     if (/^(https?:\/\/|about:)/i.test(input)) return input;
-    if (/^(localhost|\d{1,3}(\.\d{1,3}){3})(:\d+)?([/?:#]|$)/i.test(input) || /^[^\s]+\.[a-z]{2,}(:\d+)?([/?:#]|$)/i.test(input)) return `https://${input}`;
+    if (/^(localhost|\d{1,3}(\.\d{1,3}){3})(:\d+)?([/?:#]|$)/i.test(input) || /^[^\s]+\.[a-z]{2,}(:\d+)?([/?:#]|$)/i.test(input)) {
+      // Onion services are almost always served over plain HTTP, so default
+      // bare *.onion input to http:// rather than https://.
+      const host = input.split(/[/?#]/)[0].replace(/:\d+$/, "");
+      return `${/\.onion$/i.test(host) ? "http" : "https"}://${input}`;
+    }
     const template = searchSettings.engine === "custom" ? searchSettings.endpoint : SEARCH_ENGINES[searchSettings.engine];
     if (!template || (!template.includes("%s") && !template.includes("{query}"))) {
       notify("Set a search URL template with %s in Settings.");

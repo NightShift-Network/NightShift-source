@@ -8,7 +8,25 @@ services:
     environment:
       PORT: "3000"
       NIGHTSHIFT_PLUGINS_DIR: /app/plugins
+      # Onion-only routing. Empty disables it; the installer sets this to
+      # tor:9050 for the sidecar below, or to a custom SOCKS endpoint.
+      TOR_SOCKS: "${NIGHTSHIFT_TOR_SOCKS:-}"
+    extra_hosts:
+      # Lets a custom TOR_SOCKS point at a Tor daemon running on the host.
+      - "host.docker.internal:host-gateway"
     ports:
       - "127.0.0.1:${NIGHTSHIFT_PORT:-3005}:3000"
     volumes:
       - "../NightShift-data/plugins:/app/plugins:ro"
+
+  # Optional Tor SOCKS proxy for onion-only routing. Started only when the
+  # "tor" compose profile is active (the installer adds it with --tor).
+  tor:
+    profiles: ["tor"]
+    build:
+      context: .
+      dockerfile: tor.Dockerfile
+    image: nightshift-tor:local
+    container_name: nightshift-tor
+    init: true
+    restart: unless-stopped

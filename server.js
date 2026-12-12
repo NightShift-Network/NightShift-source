@@ -5,6 +5,7 @@ import { createRequire } from "node:module";
 import express from "express";
 import { scramjetPath } from "@mercuryworkshop/scramjet/path";
 import { server as wisp } from "@mercuryworkshop/wisp-js/server";
+import { parseTorSocks, torRoutingRequested, createOnionDnsMethod, createOnionTCPSocketClass } from "./onion.js";
 
 const require = createRequire(import.meta.url);
 const packageDist = (name) => path.dirname(require.resolve(name));
@@ -92,6 +93,18 @@ app.use((req, res) => {
   res.type("txt").send("Not found");
 });
 
+// Opt-in onion-only Tor routing. When TOR_SOCKS is set, *.onion destinations
+// are dialled through Tor's SOCKS proxy (default 127.0.0.1:9050) and every
+// other host keeps the normal direct path; see onion.js.
+const torSocks = parseTorSocks(process.env.TOR_SOCKS);
+if (!torSocks && torRoutingRequested(process.env.TOR_SOCKS)) {
+  // Onion routing was requested but the endpoint is malformed. Fail closed and
+  // loud rather than starting with .onion silently unrouted.
+  console.error(`Invalid TOR_SOCKS value ${JSON.stringify(process.env.TOR_SOCKS)}. Expected HOST:PORT, a bare host, or a keyword like "on"/"off".`);
+  process.exit(1);
+}
+const connOptions = torSocks ? { TCPSocket: createOnionTCPSocketClass(torSocks) } : {};
+
 const server = http.createServer(app);
 server.on("upgrade", (req, socket, head) => {
   const pathname = new URL(req.url || "/", "http://localhost").pathname;
@@ -99,7 +112,7 @@ server.on("upgrade", (req, socket, head) => {
     socket.destroy();
     return;
   }
-  wisp.routeRequest(req, socket, head);
+  wisp.routeRequest(req, socket, head, { ...connOptions });
 });
 
 // Destination connections use public DNS so local resolver issues and
@@ -109,9 +122,17 @@ const wispDnsServers = (process.env.WISP_DNS_SERVERS || "1.1.1.1,1.0.0.1")
   .split(",")
   .map(value => value.trim())
   .filter(Boolean);
-wisp.options.dns_method = "resolve";
-if (wispDnsServers.length > 0) wisp.options.dns_servers = wispDnsServers;
-wisp.options.dns_result_order = "ipv4first";
+if (torSocks) {
+  // A custom resolver lets .onion names skip DNS (which would otherwise fail
+  // the stream before the SOCKS socket runs) while preserving IPv4-first
+  // resolution over the configured servers for every other host.
+  wisp.options.dns_method = createOnionDnsMethod(wispDnsServers);
+  console.log(`Onion routing enabled via Tor SOCKS at ${torSocks.host}:${torSocks.port}`);
+} else {
+  wisp.options.dns_method = "resolve";
+  if (wispDnsServers.length > 0) wisp.options.dns_servers = wispDnsServers;
+  wisp.options.dns_result_order = "ipv4first";
+}
 wisp.options.dns_ttl = 3600;
 
 const port = Number(process.env.PORT || 3000);
