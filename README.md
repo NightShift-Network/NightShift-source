@@ -51,6 +51,20 @@ sudo ./setup.sh --no-tor
 
 Use `sudo ./setup.sh --tor-socks HOST:PORT` to route through an existing Tor SOCKS proxy instead, or `sudo ./setup.sh --tor` to re-enable the bundled sidecar after disabling it. NightShift runs in a container, so `HOST` must be reachable from inside it: for a Tor daemon running on the host use `host.docker.internal:9050` (not `127.0.0.1`, which is the container itself); for Tor in another container, use that container's name. Only `.onion` traffic uses Tor, and onion requests fail closed if Tor is unreachable. Server-side Tor does not anonymize your connection to NightShift.
 
+#### Check onion routing
+
+Run a one-command health check any time `.onion` sites won't load:
+
+```sh
+sudo ./setup.sh --tor-status
+```
+
+It reports whether onion routing is on, whether the Tor sidecar is running, its bootstrap progress, and whether the app can reach it — and prints the exact command to fix anything that's wrong.
+
+#### Troubleshooting
+
+If a `.onion` site fails to load (often surfaced as *"error code 52: Server returned nothing"*), it almost always means onion routing is enabled in the app but the Tor proxy isn't reachable — a freshly started Tor needs up to a minute to reach **100% bootstrapped**, after which onion sites load. Run `sudo ./setup.sh --tor-status`; if it reports the sidecar isn't running, `sudo ./setup.sh --update --tor` rebuilds and starts it. (Normal, non-onion websites are unaffected by Tor and keep working regardless.)
+
 ### Plugins
 
 Plugin stores are trusted Git repositories installed beside the checkout in `NightShift-data/plugins/` and mounted read-only in the container. Add stores with `sudo ./setup.sh --plugins` or `sudo ./setup.sh --plugin-url GIT_URL`; list them with `sudo ./setup.sh --plugins list` and remove one with `sudo ./setup.sh --remove-plugin STORE_NAME`.

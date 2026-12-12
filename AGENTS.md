@@ -13,7 +13,7 @@ NightShift is a Node.js/Express proxy. `server.js` serves the app, a styled 404 
 - `./publish.sh` checks the local publish prerequisites, installs dependencies, and runs the full proxy publish.
 - PM2 deployments should restart the named process after server changes: `pm2 restart nightshift`.
 - VPS deployments use `setup.sh --plugins` for interactive trusted Git store installation or `setup.sh --plugin-url URL` (also accepted as `--pluin-url`) for non-interactive installation; `setup.sh --plugins list` (alias `ls`) lists installed store names and Git origins. `setup.sh --update` fast-forwards every installed store along with the source checkout. `setup.sh --remove-plugin [STORE_NAME]` removes a selected store checkout after confirmation, or shows an interactive picker when no name is supplied. Store repositories are installed in the sibling `NightShift-data/plugins/` directory so source updates do not affect them, and are mounted read-only into the container.
-- `setup.sh --tor` enables onion-only routing with a bundled Tor sidecar; `setup.sh --tor-socks HOST:PORT` uses an existing Tor SOCKS proxy; `setup.sh --no-tor` disables it. See the Tor and Onion Support section.
+- `setup.sh --tor` enables onion-only routing with a bundled Tor sidecar; `setup.sh --tor-socks HOST:PORT` uses an existing Tor SOCKS proxy; `setup.sh --no-tor` disables it. `setup.sh --tor-status` reports onion-routing health (routing on/off, sidecar running, Tor bootstrap %, app→proxy reachability) and the command to fix any problem. See the Tor and Onion Support section.
 
 No lint or automated test scripts are configured. `publish.sh` installs the frontend transformation tools before publishing.
 

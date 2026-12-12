@@ -159,6 +159,7 @@ Options:
   --tor                   Enable onion-only routing with a bundled Tor sidecar (default)
   --no-tor                Disable onion routing and remove the Tor sidecar
   --tor-socks HOST:PORT   Enable onion routing via an existing Tor SOCKS proxy
+  --tor-status            Check onion routing health (sidecar, bootstrap, reachability)
   --start                 Start the container
   --stop                  Stop the container
   --restart               Restart the container
@@ -240,6 +241,7 @@ while (($#)); do
       [[ $# -ge 2 ]] || { echo "--tor-socks needs a HOST:PORT value" >&2; exit 2; }
       TOR_CHOICE="external"; TOR_SOCKS_ARG="$2"; shift 2
       ;;
+    --tor-status|--tor-check) MODE="tor_status"; shift ;;
     --help|-h) usage; exit 0 ;;
     *) echo "Unknown option: $1" >&2; usage >&2; exit 2 ;;
   esac
@@ -940,6 +942,57 @@ case "$MODE" in
   logs)
     command -v docker >/dev/null || { echo "Docker is not installed; run setup first." >&2; exit 1; }
     "${COMPOSE[@]}" logs --tail=100 -f nightshift
+    exit 0
+    ;;
+  tor_status)
+    command -v docker >/dev/null || { echo "Docker is not installed; run setup first." >&2; exit 1; }
+    echo "NightShift onion routing status"
+    echo "-------------------------------"
+    if ! docker inspect nightshift >/dev/null 2>&1; then
+      echo "App container:   not found — run setup first."
+      exit 1
+    fi
+    app_tor="$(docker inspect nightshift --format '{{range .Config.Env}}{{println .}}{{end}}' 2>/dev/null | sed -n 's/^TOR_SOCKS=//p' | tail -n 1 || true)"
+    if [[ -z $app_tor ]]; then
+      echo "Onion routing:   OFF"
+      echo
+      echo ".onion sites will not load. Enable it with: sudo ./setup.sh --update --tor"
+      exit 0
+    fi
+    tor_host="${app_tor%:*}"
+    tor_port="${app_tor##*:}"
+    sidecar="no"; [[ $app_tor == tor:9050 ]] && sidecar="yes"
+    if [[ $sidecar == yes ]]; then
+      echo "Onion routing:   ON (bundled Tor sidecar, $app_tor)"
+      if [[ "$(docker inspect -f '{{.State.Running}}' nightshift-tor 2>/dev/null || true)" == true ]]; then
+        echo "Tor sidecar:     running (nightshift-tor)"
+      else
+        echo "Tor sidecar:     NOT RUNNING"
+        echo
+        echo "Onion sites will fail. Start it with: sudo ./setup.sh --update --tor"
+        exit 1
+      fi
+      boot="$(docker logs nightshift-tor 2>&1 | grep -i 'Bootstrapped' | tail -n 1 | sed -n 's/.*\(Bootstrapped[^(]*([^)]*)\).*/\1/p' || true)"
+      echo "Tor bootstrap:   ${boot:-unknown (see: docker logs nightshift-tor)}"
+    else
+      echo "Onion routing:   ON (external Tor SOCKS, $app_tor)"
+      boot="100%"
+    fi
+    reach="$(docker exec nightshift node -e "const s=require('net').connect(${tor_port},'${tor_host}');s.setTimeout(3000);s.on('connect',()=>{console.log('reachable');process.exit()});s.on('timeout',()=>{console.log('unreachable (timeout)');process.exit(1)});s.on('error',e=>{console.log('unreachable ('+(e.code||e.message)+')');process.exit(1)})" 2>/dev/null || true)"
+    echo "App -> $app_tor: ${reach:-unknown}"
+    echo
+    if [[ $reach == reachable && $boot == *100%* ]]; then
+      echo "Healthy — .onion sites should load."
+    elif [[ $sidecar == yes && $boot != *100%* ]]; then
+      echo "Tor is still bootstrapping; wait up to a minute and re-check. .onion sites fail until it reaches 100%."
+    else
+      echo "The app cannot reach the Tor proxy."
+      if [[ $sidecar == yes ]]; then
+        echo "Restart the sidecar with: sudo ./setup.sh --update --tor"
+      else
+        echo "Confirm $app_tor is reachable from the container (use host.docker.internal for a Tor daemon on the host)."
+      fi
+    fi
     exit 0
     ;;
   remove)
