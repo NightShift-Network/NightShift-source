@@ -106,6 +106,23 @@ remove_tor_sidecar() {
   fi
 }
 
+# When the bundled sidecar is selected, make sure it is actually running after
+# an "up". The app has TOR_SOCKS=tor:9050 set, so a sidecar that failed to
+# start would turn every onion request into a silent error instead of routing.
+ensure_tor_sidecar() {
+  [[ $TOR_SIDECAR == yes ]] || return 0
+  "${COMPOSE[@]}" up -d --build tor || true
+  if [[ "$(docker inspect -f '{{.State.Running}}' nightshift-tor 2>/dev/null || true)" == true ]]; then
+    echo "Tor sidecar (nightshift-tor) is running; onion routing is active via tor:9050."
+    echo "It can take up to a minute to finish bootstrapping: docker logs nightshift-tor"
+  else
+    echo "WARNING: onion routing is enabled but the Tor sidecar (nightshift-tor) is not running." >&2
+    echo "Onion (.onion) sites will fail until it starts. Inspect it with:" >&2
+    echo "  docker logs nightshift-tor" >&2
+    echo "Or disable onion routing with: sudo ./setup.sh --update --no-tor" >&2
+  fi
+}
+
 usage() {
   cat <<'HELP'
 NightShift VPS setup
@@ -158,6 +175,7 @@ VPS and public TCP ports 80 and 443 must be reachable for certificate setup.
 HELP
 }
 
+ORIGINAL_ARGS=("$@")
 while (($#)); do
   case "$1" in
     -i|--interactive) INTERACTIVE="yes"; shift ;;
@@ -818,11 +836,19 @@ case "$MODE" in
     fi
     echo "Pulling the latest fast-forward update for $("${git_cmd[@]}" branch --show-current)..."
     "${git_cmd[@]}" pull --ff-only
+    # The pull may have rewritten this script and compose.yaml. Re-exec the
+    # freshly pulled copy once so the rest of the update runs entirely on the
+    # new logic (otherwise a half-old/half-new run can skip the Tor sidecar).
+    if [[ -z ${NIGHTSHIFT_UPDATE_REEXEC:-} ]]; then
+      export NIGHTSHIFT_UPDATE_REEXEC=1
+      exec "$SCRIPT_DIR/setup.sh" "${ORIGINAL_ARGS[@]}"
+    fi
     update_plugin_stores
     [[ -f $ENV_FILE ]] || { printf 'NIGHTSHIFT_PORT=%s\n' "$PORT" > "$ENV_FILE"; chmod 600 "$ENV_FILE"; }
     write_tor_env
     remove_tor_sidecar
     "${COMPOSE[@]}" up -d --build
+    ensure_tor_sidecar
     exit 0
     ;;
   plugins)
@@ -1135,7 +1161,7 @@ remove_tor_sidecar
 curl --fail --silent --show-error --retry 12 --retry-connrefused --retry-delay 2 \
   "http://127.0.0.1:$PORT/" -o /dev/null
 if [[ $TOR_SIDECAR == yes ]]; then
-  echo "Onion routing is enabled via the bundled Tor sidecar (tor:9050)."
+  ensure_tor_sidecar
 elif [[ -n $TOR_SOCKS_VALUE ]]; then
   echo "Onion routing is enabled via Tor SOCKS at $TOR_SOCKS_VALUE."
 fi
