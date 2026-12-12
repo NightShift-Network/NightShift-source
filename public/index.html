@@ -68,6 +68,14 @@
     </nav>
 
       <section id="stage" class="stage" aria-label="Web page">
+      <div id="find-bar" class="find-bar" role="search" hidden>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 4.4 4.4"/></svg>
+        <input id="find-input" type="text" placeholder="Find on page" autocomplete="off" spellcheck="false" aria-label="Find on page">
+        <span id="find-count" class="find-count" aria-live="polite">0/0</span>
+        <button id="find-prev" class="icon-button find-nav" type="button" title="Previous match" aria-label="Previous match"><svg viewBox="0 0 24 24"><path d="m5 14 7-7 7 7"/></svg></button>
+        <button id="find-next" class="icon-button find-nav" type="button" title="Next match" aria-label="Next match"><svg viewBox="0 0 24 24"><path d="m5 10 7 7 7-7"/></svg></button>
+        <button id="find-close" class="icon-button find-nav" type="button" title="Close find" aria-label="Close find">×</button>
+      </div>
       <div id="home-view" class="home-view">
         <div class="hero">
           <h1>Nightshift</h1>
@@ -94,7 +102,7 @@
       </div>
     </section>
         <nav class="bottomline internal-links" aria-label="NightShift pages">
-          <a href="nightshift://newtab">New tab</a><a href="nightshift://settings">Settings</a><a href="nightshift://history">History</a><a href="nightshift://bookmarks">Bookmarks</a><a href="nightshift://plugins">Plugins</a><a href="nightshift://shortcuts">Shortcuts</a><a href="nightshift://diagnostics">Diagnostics</a><a href="nightshift://about">About</a><a href="nightshift://privacy">Privacy</a><a href="nightshift://help">Help</a>
+          <a href="nightshift://newtab">New tab</a><a href="nightshift://settings">Settings</a><a href="nightshift://history">History</a><a href="nightshift://downloads">Downloads</a><a href="nightshift://bookmarks">Bookmarks</a><a href="nightshift://plugins">Plugins</a><a href="nightshift://shortcuts">Shortcuts</a><a href="nightshift://diagnostics">Diagnostics</a><a href="nightshift://about">About</a><a href="nightshift://privacy">Privacy</a><a href="nightshift://help">Help</a>
         </nav>
       </div>
       <div id="quick-switcher" class="quick-switcher" hidden>
@@ -194,6 +202,28 @@
           <div class="backup-actions">
             <button id="copy-diagnostics" class="settings-add" type="button">Copy diagnostics</button>
           </div>
+        </section>
+        <section class="settings-section">
+          <h3>Privacy &amp; safety</h3>
+          <div class="settings-checkbox-row">
+            <label class="settings-checkbox-label" for="session-only">
+              <input id="session-only" type="checkbox">
+              <span>Session-only history</span>
+            </label>
+            <p class="settings-help">Keeps bookmarks, but holds browsing history and downloads in memory only — nothing is written to this browser. Turning it on clears any history and downloads already saved here.</p>
+          </div>
+          <label class="settings-label" for="panic-key">Panic key</label>
+          <div class="panic-key-row">
+            <input id="panic-key" class="settings-input" type="text" readonly placeholder="Click, then press a key" autocomplete="off">
+            <button id="panic-key-clear" class="settings-add" type="button">Clear</button>
+          </div>
+          <p class="settings-help">Press this key anywhere to leave NightShift instantly. Avoid letters you type often — a function key such as F2 works well.</p>
+          <label class="settings-label" for="panic-url">Panic destination</label>
+          <input id="panic-url" class="settings-input" type="text" value="https://www.google.com/" placeholder="https://www.google.com/" autocomplete="off" spellcheck="false">
+          <div class="backup-actions">
+            <button id="clear-browsing" class="settings-add" type="button">Clear browsing data now</button>
+          </div>
+          <p class="settings-help">Clears history, downloads, open tabs, and recent diagnostics. Bookmarks and settings are kept.</p>
         </section>
         <section class="settings-section">
           <h3>Backup</h3>

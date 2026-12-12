@@ -30,10 +30,20 @@
   const INTERNAL_NEW_TAB = "nightshift://newtab";
   const INTERNAL_SETTINGS = "nightshift://settings";
   const internalPage = document.querySelector("#internal-page");
-  const INTERNAL_PAGES = ["history", "bookmarks", "about", "privacy", "diagnostics", "shortcuts", "plugins", "help"];
+  const INTERNAL_PAGES = ["history", "downloads", "bookmarks", "about", "privacy", "diagnostics", "shortcuts", "plugins", "help"];
   const INTERNAL_URLS = [INTERNAL_NEW_TAB, INTERNAL_SETTINGS, ...INTERNAL_PAGES.map(page => `nightshift://${page}`)];
+  const INTERNAL_TITLES = {
+    [INTERNAL_NEW_TAB]: "New tab",
+    [INTERNAL_SETTINGS]: "Settings",
+    ...Object.fromEntries(INTERNAL_PAGES.map(page => [`nightshift://${page}`, page[0].toUpperCase() + page.slice(1)])),
+  };
+  const internalTitleFor = url => INTERNAL_TITLES[url] || "New tab";
   const HISTORY_KEY = "nightshift-browsing-history";
   const MAX_HISTORY_ENTRIES = 500;
+  const DOWNLOADS_KEY = "nightshift-downloads";
+  const MAX_DOWNLOAD_ENTRIES = 200;
+  const SESSION_ONLY_KEY = "nightshift-session-only";
+  const PRIVACY_KEY = "nightshift-privacy-settings";
   const PLUGIN_PREFERENCES_KEY = "nightshift-plugin-preferences";
   const PLUGIN_SETTINGS_KEY = "nightshift-plugin-settings";
   const pluginSettingsRenderers = new Map();
@@ -89,6 +99,10 @@
   const cloakIconInput = document.querySelector("#cloak-icon");
   const cloakRedirectInput = document.querySelector("#cloak-redirect");
   const cloakTabButton = document.querySelector("#cloak-tab");
+  const sessionOnlyCheckbox = document.querySelector("#session-only");
+  const panicKeyInput = document.querySelector("#panic-key");
+  const panicUrlInput = document.querySelector("#panic-url");
+  let panicKeyDraft = "";
   const DEFAULT_SHORTCUTS = [
     { name: "Wikipedia", url: "https://www.wikipedia.org", description: "Knowledge, freely shared" },
     { name: "Reddit", url: "https://www.reddit.com", description: "Find your community" },
@@ -129,8 +143,11 @@
   let favoriteCloakMode = loadFavoriteCloakMode();
   let cloakSettings = loadCloakSettings();
   let appleTouchDisguise = loadAppleTouchDisguise();
+  let sessionOnly = loadSessionOnly();
+  let privacySettings = loadPrivacySettings();
   let bookmarks = loadBookmarks();
   let browsingHistory = loadBrowsingHistory();
+  let downloads = loadDownloads();
   let historySearch = "";
   let tabs = [];
   let activeId = null;
@@ -520,6 +537,7 @@
   }
 
   function saveBrowsingHistory() {
+    if (sessionOnly) return;
     try { localStorage.setItem(HISTORY_KEY, JSON.stringify(browsingHistory)); } catch {}
   }
 
@@ -545,12 +563,113 @@
 
   function clearBrowsingHistory() {
     browsingHistory = [];
-    saveBrowsingHistory();
+    try { localStorage.removeItem(HISTORY_KEY); } catch {}
     tabs.forEach(tab => {
       tab.history = tab.url ? [tab.url] : [];
       tab.historyEntryIds = tab.url ? [null] : [];
       tab.historyIndex = tab.history.length - 1;
     });
+  }
+
+  // Downloads saved through NightShift are tracked like history: capped,
+  // searchable from nightshift://downloads, and suppressed under session-only.
+  function loadDownloads() {
+    if (sessionOnly) return [];
+    try {
+      const saved = JSON.parse(localStorage.getItem(DOWNLOADS_KEY) || "[]");
+      if (!Array.isArray(saved)) return [];
+      return saved
+        .filter(entry => entry && typeof entry.filename === "string" && typeof entry.downloadedAt === "string")
+        .slice(0, MAX_DOWNLOAD_ENTRIES);
+    } catch { return []; }
+  }
+
+  function saveDownloads() {
+    if (sessionOnly) return;
+    try { localStorage.setItem(DOWNLOADS_KEY, JSON.stringify(downloads)); } catch {}
+  }
+
+  function recordDownload(filename, url = "", size = null) {
+    const name = typeof filename === "string" && filename.trim() ? filename.trim().slice(0, 300) : "download";
+    const id = `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+    downloads.unshift({
+      id,
+      filename: name,
+      url: typeof url === "string" ? url.slice(0, 2048) : "",
+      size: Number.isFinite(size) && size > 0 ? size : null,
+      downloadedAt: new Date().toISOString(),
+    });
+    downloads = downloads.slice(0, MAX_DOWNLOAD_ENTRIES);
+    saveDownloads();
+    if (internalPage.dataset.renderedPage === "downloads") renderInternalPage("downloads");
+  }
+
+  function clearDownloads() {
+    downloads = [];
+    try { localStorage.removeItem(DOWNLOADS_KEY); } catch {}
+  }
+
+  function formatBytes(bytes) {
+    if (!Number.isFinite(bytes) || bytes <= 0) return "";
+    const units = ["B", "KB", "MB", "GB", "TB"];
+    let value = bytes;
+    let unit = 0;
+    while (value >= 1024 && unit < units.length - 1) { value /= 1024; unit++; }
+    return `${value >= 10 || unit === 0 ? Math.round(value) : value.toFixed(1)} ${units[unit]}`;
+  }
+
+  // Privacy & safety: session-only history, a panic key that leaves NightShift
+  // instantly, and a one-shot clear of browsing traces.
+  function loadSessionOnly() {
+    try { return localStorage.getItem(SESSION_ONLY_KEY) === "true"; } catch {}
+    return false;
+  }
+
+  function loadPrivacySettings() {
+    try {
+      const saved = JSON.parse(localStorage.getItem(PRIVACY_KEY) || "null");
+      if (saved && typeof saved === "object") {
+        return {
+          panicKey: typeof saved.panicKey === "string" ? saved.panicKey.slice(0, 20) : "",
+          panicUrl: normalizeCloakRedirect(saved.panicUrl) || "https://www.google.com/",
+        };
+      }
+    } catch {}
+    return { panicKey: "", panicUrl: "https://www.google.com/" };
+  }
+
+  function savePrivacySettings() {
+    try { localStorage.setItem(PRIVACY_KEY, JSON.stringify(privacySettings)); } catch {}
+  }
+
+  function describeKey(key) {
+    if (!key) return "";
+    if (key === " ") return "Space";
+    return key.length === 1 ? key.toUpperCase() : key;
+  }
+
+  function triggerPanic() {
+    const url = normalizeCloakRedirect(privacySettings.panicUrl) || "https://www.google.com/";
+    try { sessionStorage.clear(); } catch {}
+    location.replace(url);
+  }
+
+  function quickClear() {
+    clearBrowsingHistory();
+    clearDownloads();
+    diagnosticErrors.length = 0;
+    historySearch = "";
+    try { sessionStorage.setItem("nightshift-autocloak-attempted", "1"); } catch {}
+    closeFind();
+    tabs.slice().forEach(tab => {
+      clearInterval(tab.locationTimer);
+      clearTimeout(tab.loadingTimer);
+      tab.frame.remove();
+    });
+    tabs = [];
+    activeId = null;
+    createTab(INTERNAL_NEW_TAB);
+    notify("Browsing data cleared.");
   }
 
   function updateBookmarkForTab(tab) {
@@ -680,14 +799,9 @@
       detail: item.url,
       url: item.url,
     }));
-    const internalTitles = {
-      [INTERNAL_NEW_TAB]: "New tab",
-      [INTERNAL_SETTINGS]: "Settings",
-      ...Object.fromEntries(INTERNAL_PAGES.map(page => [`nightshift://${page}`, page[0].toUpperCase() + page.slice(1)])),
-    };
     INTERNAL_URLS.forEach(url => items.push({
       kind: "NightShift",
-      title: internalTitles[url],
+      title: internalTitleFor(url),
       detail: url,
       url,
     }));
@@ -789,6 +903,7 @@
     if (page !== "plugins") pluginSettingsPanels.clear();
     const headings = {
       history: ["History", "Search pages you’ve opened in this browser."],
+      downloads: ["Downloads", "Files you’ve saved through NightShift, tracked in this browser."],
       bookmarks: ["Bookmarks", "Your saved pages, stored in this browser."],
       about: ["About NightShift", "A browser built for private, flexible browsing."],
       privacy: ["Privacy", "How NightShift handles browser data and connections."],
@@ -881,6 +996,23 @@
           renderInternalPage("history");
         });
         list.insertBefore(clear, results);
+      }
+    } else if (page === "downloads") {
+      if (!downloads.length) {
+        addNote("No downloads yet. Files you save through NightShift will appear here.");
+      } else {
+        const clear = document.createElement("button");
+        clear.type = "button";
+        clear.className = "settings-add";
+        clear.textContent = "Clear downloads";
+        clear.addEventListener("click", () => { clearDownloads(); renderInternalPage("downloads"); });
+        list.append(clear);
+        downloads.forEach(entry => {
+          let dateLabel = entry.downloadedAt;
+          try { dateLabel = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" }).format(new Date(entry.downloadedAt)); } catch {}
+          const detail = [formatBytes(entry.size), entry.url, dateLabel].filter(Boolean).join(" · ");
+          addRow(entry.filename, detail, entry.url || "", "Open source");
+        });
       }
     } else if (page === "bookmarks") {
       if (!bookmarks.length) addNote("No bookmarks saved yet. Open a web page and select the bookmark icon to save it.");
@@ -984,8 +1116,11 @@
       addRow("NightShift source", "GitHub repository", "https://github.com/NightShift-Network/NightShift-source");
       addRow("Created by palmtree890", "GitHub profile", "https://github.com/palmtree890");
     } else if (page === "privacy") {
-      addNote("History, bookmarks, shortcuts, search preferences, cloaking options, and transport preferences are stored in this browser’s local storage. The app also loads the configured Umami analytics script to measure website usage. Browsing destinations are requested through the NightShift server, which can see destination connection details. Avoid entering sensitive information unless you trust the server operator.");
-      addRow("Review browser settings", "Search, transport, cloaking, and backup", INTERNAL_SETTINGS);
+      addNote("History, downloads, bookmarks, shortcuts, search preferences, cloaking options, and transport preferences are stored in this browser’s local storage. The app also loads the configured Umami analytics script to measure website usage. Browsing destinations are requested through the NightShift server, which can see destination connection details. Avoid entering sensitive information unless you trust the server operator.");
+      addNote(sessionOnly
+        ? "Session-only history is on: your history and downloads are kept in memory only and are never written to this browser. They clear when the tab closes."
+        : "Turn on session-only history in Settings to keep history and downloads in memory only — useful on a shared machine. You can also set a panic key and clear browsing data from Settings.");
+      addRow("Review browser settings", "Search, transport, cloaking, privacy, and backup", INTERNAL_SETTINGS);
     } else if (page === "diagnostics") {
       addNote(buildDiagnostics());
       if (diagnosticErrors.length) {
@@ -1008,6 +1143,8 @@
         ["Open a new tab", "Ctrl / ⌘ + Shift + T", ""],
         ["Close the current tab", "Ctrl / ⌘ + W; Ctrl + Alt + W", ""],
         ["Bookmark or remove this page", "Ctrl / ⌘ + D", ""],
+        ["Find on this page", "Ctrl / ⌘ + F", ""],
+        ["Clear browsing data", "Ctrl / ⌘ + Shift + Delete", ""],
         ["Open Settings", "Ctrl / ⌘ + ,", INTERNAL_SETTINGS],
         ["Open quick switcher", "Ctrl / ⌘ + K", ""],
         ["Open History", "Ctrl / ⌘ + H", "nightshift://history"],
@@ -1016,6 +1153,7 @@
         ["Switch to a tab by number", "Ctrl / ⌘ + 1–8; 9 selects the last tab", ""],
         ["Go back / forward", "Alt + ← / →", ""],
       ].forEach(([label, detail, url]) => addRow(label, detail, url));
+      if (privacySettings.panicKey) addRow("Panic — leave NightShift instantly", `Press ${describeKey(privacySettings.panicKey)}`, "");
       addRow("Manage quick access", "Edit the sites shown on the new tab page", INTERNAL_SETTINGS);
     } else {
       addNote("Use the address bar to open a website or enter an internal NightShift page. History, bookmarks, and settings are stored locally in this browser.");
@@ -1126,6 +1264,7 @@
     if (!tabs.some(tab => tab.id === id)) return;
     const nextTab = tabs.find(tab => tab.id === id);
     if (fullscreenMode && (!nextTab.url || isInternalUrl(nextTab.url))) exitFullscreenMode();
+    closeFind();
     activeId = id;
     startFrameWatcher(tabs.find(tab => tab.id === id));
     render();
@@ -1289,6 +1428,7 @@
       link.href = /^blob:/i.test(url) ? `blob:${location.origin}${new URL(url.slice(5)).pathname}` : url;
       link.download = filename;
       link.click();
+      recordDownload(filename, "");
       return;
     }
     const target = new URL(client.rewriteUrl(url, { destination: DOWNLOAD_DESTINATION + filename }));
@@ -1399,10 +1539,12 @@
         response.body = null;
         return;
       }
-      const disposition = response.headers.get("content-disposition") || "";
-      if (/^\s*attachment/i.test(disposition) && /filename/i.test(disposition)) return;
       let filename = marker.slice(DOWNLOAD_DESTINATION.length) || parsed.url.pathname.split("/").pop() || "download";
       try { filename = decodeURIComponent(filename); } catch {}
+      const size = Number(response.headers.get("content-length"));
+      recordDownload(filename, parsed.url.href, size);
+      const disposition = response.headers.get("content-disposition") || "";
+      if (/^\s*attachment/i.test(disposition) && /filename/i.test(disposition)) return;
       const encoded = encodeURIComponent(filename.replace(/[\\/]/g, "_")).replace(/['()*]/g, char => `%${char.charCodeAt(0).toString(16).toUpperCase()}`);
       response.headers.set("content-disposition", `attachment; filename*=UTF-8''${encoded}`);
     });
@@ -1423,6 +1565,7 @@
     if (!tab) return;
     const target = normalizeInput(value);
     if (!target) return;
+    closeFind();
     if (fullscreenMode && isInternalUrl(target)) exitFullscreenMode();
     clearTimeout(tab.loadingTimer);
     if (!options.history) {
@@ -1433,7 +1576,7 @@
       tab.historyIndex = tab.history.length - 1;
     }
     tab.url = target;
-    tab.title = target === INTERNAL_SETTINGS ? "Settings" : target === INTERNAL_NEW_TAB ? "New tab" : "Loading…";
+    tab.title = isInternalUrl(target) ? internalTitleFor(target) : "Loading…";
     tab.loading = !isInternalUrl(target);
     tab.slowLoading = false;
     if (isInternalUrl(target)) {
@@ -1566,6 +1709,10 @@
     cloakRedirectInput.value = cloakSettings.redirect;
     if (autoCloakCheckbox) autoCloakCheckbox.checked = Boolean(cloakSettings.autoCloak);
     if (appleTouchDisguiseCheckbox) appleTouchDisguiseCheckbox.checked = Boolean(appleTouchDisguise);
+    if (sessionOnlyCheckbox) sessionOnlyCheckbox.checked = sessionOnly;
+    panicKeyDraft = privacySettings.panicKey;
+    if (panicKeyInput) panicKeyInput.value = describeKey(privacySettings.panicKey);
+    if (panicUrlInput) panicUrlInput.value = privacySettings.panicUrl;
     customSearchInput.value = searchSettings.endpoint;
     renderShortcutEditor();
     showCustomSearchSetting();
@@ -1726,6 +1873,15 @@
   searchEngineSelect.addEventListener("change", showCustomSearchSetting);
   document.querySelector("#export-settings").addEventListener("click", exportBackup);
   document.querySelector("#copy-diagnostics").addEventListener("click", copyDiagnostics);
+  panicKeyInput?.addEventListener("keydown", event => {
+    event.preventDefault();
+    if (["Shift", "Control", "Alt", "Meta"].includes(event.key)) return;
+    if (["Escape", "Backspace", "Delete"].includes(event.key)) { panicKeyDraft = ""; panicKeyInput.value = ""; return; }
+    panicKeyDraft = event.key;
+    panicKeyInput.value = describeKey(event.key);
+  });
+  document.querySelector("#panic-key-clear")?.addEventListener("click", () => { panicKeyDraft = ""; panicKeyInput.value = ""; });
+  document.querySelector("#clear-browsing")?.addEventListener("click", quickClear);
   const importSettingsFile = document.querySelector("#import-settings-file");
   document.querySelector("#import-settings").addEventListener("click", () => importSettingsFile.click());
   importSettingsFile.addEventListener("change", () => {
@@ -1807,6 +1963,26 @@
     appleTouchDisguise = Boolean(appleTouchDisguiseCheckbox?.checked);
     try { localStorage.setItem("nightshift-apple-touch-disguise", String(appleTouchDisguise)); } catch {}
     updateAppleTouchIcon(appleTouchDisguise);
+
+    privacySettings = {
+      panicKey: panicKeyDraft || "",
+      panicUrl: normalizeCloakRedirect(panicUrlInput?.value) || "https://www.google.com/",
+    };
+    savePrivacySettings();
+    const newSessionOnly = Boolean(sessionOnlyCheckbox?.checked);
+    if (newSessionOnly !== sessionOnly) {
+      sessionOnly = newSessionOnly;
+      try { localStorage.setItem(SESSION_ONLY_KEY, String(sessionOnly)); } catch {}
+      if (sessionOnly) {
+        // Stop persisting and wipe anything already on disk.
+        try { localStorage.removeItem(HISTORY_KEY); } catch {}
+        try { localStorage.removeItem(DOWNLOADS_KEY); } catch {}
+      } else {
+        // Persistence is back on: write the current in-memory lists.
+        saveBrowsingHistory();
+        saveDownloads();
+      }
+    }
 
     const autoCloak = Boolean(autoCloakCheckbox?.checked);
     cloakSettings = {
@@ -1960,7 +2136,124 @@
       address.select();
     }
   });
+  // Find on page: highlight matches inside the active proxied frame with the
+  // CSS Custom Highlight API. Proxied frames are same-origin, so we can reach
+  // their document; where the API is unavailable the bar simply stays closed
+  // and the browser's own find handles the page.
+  const findBar = document.querySelector("#find-bar");
+  const findInput = document.querySelector("#find-input");
+  const findCount = document.querySelector("#find-count");
+  let findRanges = [];
+  let findIndex = 0;
+  let findDoc = null;
+
+  function findableFrame() {
+    const tab = activeTab();
+    if (!tab || !tab.url || isInternalUrl(tab.url)) return null;
+    try {
+      const doc = tab.frame.contentDocument;
+      const win = tab.frame.contentWindow;
+      if (doc && doc.body && win && win.CSS?.highlights && win.Highlight && win.Range) return { doc, win };
+    } catch {}
+    return null;
+  }
+
+  function clearFindHighlights() {
+    try {
+      const highlights = findDoc?.defaultView?.CSS?.highlights;
+      highlights?.delete("nightshift-find");
+      highlights?.delete("nightshift-find-current");
+    } catch {}
+    findRanges = [];
+    findIndex = 0;
+  }
+
+  function ensureFindStyle(doc) {
+    if (doc.getElementById("nightshift-find-style")) return;
+    const style = doc.createElement("style");
+    style.id = "nightshift-find-style";
+    style.textContent = "::highlight(nightshift-find){background:#f6d435;color:#101110}::highlight(nightshift-find-current){background:#ff7a1a;color:#101110}";
+    (doc.head || doc.documentElement).append(style);
+  }
+
+  function focusFindMatch(index) {
+    const target = findableFrame();
+    if (!target || !findRanges.length) { findCount.textContent = "0/0"; return; }
+    findIndex = (index + findRanges.length) % findRanges.length;
+    const range = findRanges[findIndex];
+    try { target.win.CSS.highlights.set("nightshift-find-current", new target.win.Highlight(range)); } catch {}
+    try { range.startContainer.parentElement?.scrollIntoView({ block: "center", inline: "nearest" }); } catch {}
+    findCount.textContent = `${findIndex + 1}/${findRanges.length}`;
+  }
+
+  function runFind() {
+    const target = findableFrame();
+    clearFindHighlights();
+    if (!target) { findCount.textContent = "0/0"; return; }
+    findDoc = target.doc;
+    const { doc, win } = target;
+    const query = findInput.value;
+    if (!query) { findCount.textContent = "0/0"; return; }
+    ensureFindStyle(doc);
+    const needle = query.toLowerCase();
+    const walker = doc.createTreeWalker(doc.body, NodeFilter.SHOW_TEXT, {
+      acceptNode(node) {
+        if (!node.nodeValue || !node.nodeValue.trim()) return NodeFilter.FILTER_REJECT;
+        const parent = node.parentElement;
+        if (!parent || parent.closest("script,style,noscript,template")) return NodeFilter.FILTER_REJECT;
+        return NodeFilter.FILTER_ACCEPT;
+      },
+    });
+    const ranges = [];
+    let node;
+    while ((node = walker.nextNode()) && ranges.length < 5000) {
+      const text = node.nodeValue.toLowerCase();
+      let from = text.indexOf(needle);
+      while (from !== -1 && ranges.length < 5000) {
+        const range = doc.createRange();
+        range.setStart(node, from);
+        range.setEnd(node, from + needle.length);
+        ranges.push(range);
+        from = text.indexOf(needle, from + needle.length);
+      }
+    }
+    findRanges = ranges;
+    findIndex = 0;
+    if (!ranges.length) { findCount.textContent = "0/0"; return; }
+    try { win.CSS.highlights.set("nightshift-find", new win.Highlight(...ranges)); } catch {}
+    focusFindMatch(0);
+  }
+
+  function openFind() {
+    if (!findableFrame()) return false;
+    findBar.hidden = false;
+    findInput.focus();
+    findInput.select();
+    if (findInput.value) runFind();
+    return true;
+  }
+
+  function closeFind() {
+    if (findBar) findBar.hidden = true;
+    clearFindHighlights();
+    findDoc = null;
+  }
+
+  findInput.addEventListener("input", runFind);
+  findInput.addEventListener("keydown", event => {
+    if (event.key === "Enter") { event.preventDefault(); focusFindMatch(findIndex + (event.shiftKey ? -1 : 1)); }
+    else if (event.key === "Escape") { event.preventDefault(); closeFind(); }
+  });
+  document.querySelector("#find-next").addEventListener("click", () => focusFindMatch(findIndex + 1));
+  document.querySelector("#find-prev").addEventListener("click", () => focusFindMatch(findIndex - 1));
+  document.querySelector("#find-close").addEventListener("click", closeFind);
+
   function handleKeyboardShortcuts(event) {
+    if (privacySettings.panicKey && event.key === privacySettings.panicKey) {
+      const el = document.activeElement;
+      const typing = !!el && (el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.isContentEditable);
+      if (!(typing && event.key.length === 1)) { event.preventDefault(); triggerPanic(); return; }
+    }
     if (!quickSwitcher.hidden) {
       if (event.key === "Escape") {
         event.preventDefault();
@@ -1996,6 +2289,8 @@
     if (modifier && event.shiftKey && key === "t") { event.preventDefault(); createTab(); }
     if (modifier && !event.shiftKey && key === "w") { event.preventDefault(); if (tabs.length > 1) closeTab(activeId); else navigate(INTERNAL_NEW_TAB); }
     if (modifier && key === "d") { event.preventDefault(); bookmarkButton.click(); }
+    if (modifier && !event.shiftKey && key === "f") { if (openFind()) event.preventDefault(); return; }
+    if (modifier && event.shiftKey && key === "delete") { event.preventDefault(); quickClear(); return; }
     if (modifier && key === ",") { event.preventDefault(); navigate(INTERNAL_SETTINGS); }
     if (modifier && key === "h") { event.preventDefault(); navigate("nightshift://history"); }
     if (modifier && event.shiftKey && key === "b") { event.preventDefault(); navigate("nightshift://bookmarks"); }
