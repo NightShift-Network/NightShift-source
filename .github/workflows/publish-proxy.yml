@@ -1,0 +1,45 @@
+name: Publish proxy
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: publish-proxy
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Install frontend transformation tools
+        run: npm install --no-save --package-lock=false clean-css@5 html-minifier-terser@7 javascript-obfuscator@4
+
+      - name: Publish NightShift-proxy
+        env:
+          PROXY_REPO_TOKEN: ${{ secrets.PROXY_REPO_TOKEN }}
+        run: |
+          if [ -z "$PROXY_REPO_TOKEN" ]; then
+            echo "::error::Add the PROXY_REPO_TOKEN repository secret (Settings > Secrets and variables > Actions)."
+            exit 1
+          fi
+          npm run publish:proxy

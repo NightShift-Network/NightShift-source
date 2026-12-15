@@ -117,10 +117,18 @@ Site compatibility varies, and some destinations restrict proxy traffic or depen
 
 Make changes in this readable source repository. The publisher generates the distribution by obfuscating frontend JavaScript and minifying HTML and CSS. Do not edit generated files by hand.
 
-To publish, commit source changes on `main`, set `PROXY_REPO_TOKEN` in an ignored local `.env` file with Contents read/write access to `NightShift-proxy`, then run:
+Publishing is automatic: every push to `main` runs the **Publish proxy** GitHub Actions workflow (`.github/workflows/publish-proxy.yml`), which builds the distribution and pushes it to `NightShift-proxy`. The workflow reads a `PROXY_REPO_TOKEN` repository secret (Settings → Secrets and variables → Actions) holding a fine-grained token with Contents read/write access to `NightShift-proxy`. It can also be started by hand from the Actions tab with **Run workflow**.
 
 ```sh
-./publish.sh
+git add -A
+git commit -m "Describe the change"
+git push origin main
+```
+
+`./publish.sh` checks that you are on a clean `main` pointing at `NightShift-source` and pushes it, leaving the publish to the workflow. To publish from your own machine instead (for example, if Actions is unavailable), put `PROXY_REPO_TOKEN` in an ignored local `.env` file and run:
+
+```sh
+./publish.sh --local
 ```
 
 To build locally without publishing:

@@ -6,15 +6,20 @@ import { fileURLToPath } from "node:url";
 
 const sourceRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const envPath = path.join(sourceRoot, ".env");
-if (!existsSync(envPath)) {
-  throw new Error(`Create ${envPath} and add PROXY_REPO_TOKEN. The .env file is ignored by Git.`);
+
+// CI (GitHub Actions) passes the token as an environment variable from a
+// repository secret; local runs read it from the git-ignored .env file.
+function readTokenFromEnvFile() {
+  if (!existsSync(envPath)) return "";
+  const envText = readFileSync(envPath, "utf8");
+  const tokenLine = envText.split(/\r?\n/).find(line => /^\s*PROXY_REPO_TOKEN\s*=/.test(line));
+  return tokenLine?.slice(tokenLine.indexOf("=") + 1).trim().replace(/^(['"])(.*)\1$/, "$2") || "";
 }
-const envText = readFileSync(envPath, "utf8");
-const tokenLine = envText.split(/\r?\n/).find(line => /^\s*PROXY_REPO_TOKEN\s*=/.test(line));
-const token = tokenLine?.slice(tokenLine.indexOf("=") + 1).trim().replace(/^(['"])(.*)\1$/, "$2");
+
+const token = process.env.PROXY_REPO_TOKEN?.trim() || readTokenFromEnvFile();
 
 if (!token) {
-  throw new Error(`Set PROXY_REPO_TOKEN in ${envPath}. The .env file is ignored by Git.`);
+  throw new Error(`Set PROXY_REPO_TOKEN in the environment (GitHub Actions secret) or in ${envPath}. The .env file is ignored by Git.`);
 }
 
 const temporaryDir = mkdtempSync(path.join(os.tmpdir(), "nightshift-proxy-publish-"));
