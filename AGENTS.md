@@ -9,13 +9,14 @@ NightShift is a Node.js/Express proxy. `server.js` serves the app, a styled 404 
 - `npm install` installs dependencies.
 - `npm start` runs NightShift on port 3000; set `PORT` to change it.
 - `npm run build:proxy -- /path/to/output` creates the minified and obfuscated distribution in a separate output directory.
-- `npm run publish:proxy` builds and pushes the distribution to `NightShift-Network/NightShift-proxy`.
-- `./publish.sh` checks the local publish prerequisites, installs dependencies, and runs the full proxy publish.
+- Pushing to `main` publishes automatically: the `Publish proxy` workflow (`.github/workflows/publish-proxy.yml`) builds and pushes the distribution to `NightShift-Network/NightShift-proxy`.
+- `npm run publish:proxy` builds and pushes the distribution from the local machine.
+- `./publish.sh` checks for a clean `main` on `NightShift-source` and pushes it, leaving the publish to the workflow; `./publish.sh --local` also installs dependencies and runs the full proxy publish locally.
 - PM2 deployments should restart the named process after server changes: `pm2 restart nightshift`.
 - VPS deployments use `setup.sh --plugins` for interactive trusted Git store installation or `setup.sh --plugin-url URL` (also accepted as `--pluin-url`) for non-interactive installation; `setup.sh --plugins list` (alias `ls`) lists installed store names and Git origins. `setup.sh --update` fast-forwards every installed store along with the source checkout. `setup.sh --remove-plugin [STORE_NAME]` removes a selected store checkout after confirmation, or shows an interactive picker when no name is supplied. Store repositories are installed in the sibling `NightShift-data/plugins/` directory so source updates do not affect them, and are mounted read-only into the container.
 - `setup.sh --tor` enables onion-only routing with a bundled Tor sidecar; `setup.sh --tor-socks HOST:PORT` uses an existing Tor SOCKS proxy; `setup.sh --no-tor` disables it. `setup.sh --tor-status` reports onion-routing health (routing on/off, sidecar running, Tor bootstrap %, app→proxy reachability) and the command to fix any problem. See the Tor and Onion Support section.
 
-No lint or automated test scripts are configured. `publish.sh` installs the frontend transformation tools before publishing.
+No lint or automated test scripts are configured. The publish workflow and `publish.sh --local` install the frontend transformation tools before publishing.
 
 ## Style and Testing
 
@@ -37,7 +38,7 @@ The `src refspec main does not match any` error means there is no local commit f
 
 ## Security and Configuration
 
-Keep secrets and host-specific settings out of source control; use environment variables such as `PORT`. The proxy publisher reads `PROXY_REPO_TOKEN` from the local `.env` file, which is ignored by Git. Use a token with Contents read/write access to `NightShift-proxy`. The publisher passes it to a temporary Git askpass helper and does not save it in Git configuration or the remote URL. Never commit, print, or otherwise copy the token into source files. Preserve `/wisp/` and service-worker behavior. `server.js` intentionally omits `Cross-Origin-Embedder-Policy`; `require-corp` or `credentialless` can block interactive entertainment iframes. A proxy/CDN may add COEP; Nginx `proxy_hide_header` does not override its own `add_header`. Optional `WISP_DNS_SERVERS` (comma-separated DNS IPs) tunes destination resolution; see `.env.example`. Do not enable a `stream_limit_per_host` (e.g. `WISP_STREAM_LIMIT_PER_HOST`) until the upstream wisp-js per-host limit is fixed — it iterates `connection.streams` as an array and crashes the server.
+Keep secrets and host-specific settings out of source control; use environment variables such as `PORT`. The proxy publisher reads `PROXY_REPO_TOKEN` from the environment (the GitHub Actions repository secret in CI), falling back to the local `.env` file, which is ignored by Git. Use a token with Contents read/write access to `NightShift-proxy`. The publisher passes it to a temporary Git askpass helper and does not save it in Git configuration or the remote URL. Never commit, print, or otherwise copy the token into source files. Preserve `/wisp/` and service-worker behavior. `server.js` intentionally omits `Cross-Origin-Embedder-Policy`; `require-corp` or `credentialless` can block interactive entertainment iframes. A proxy/CDN may add COEP; Nginx `proxy_hide_header` does not override its own `add_header`. Optional `WISP_DNS_SERVERS` (comma-separated DNS IPs) tunes destination resolution; see `.env.example`. Do not enable a `stream_limit_per_host` (e.g. `WISP_STREAM_LIMIT_PER_HOST`) until the upstream wisp-js per-host limit is fixed — it iterates `connection.streams` as an array and crashes the server.
 
 ## Source and Distribution Repositories
 
@@ -45,20 +46,23 @@ Keep secrets and host-specific settings out of source control; use environment v
 
 ### Publish workflow
 
-1. Work from the `NightShift-source` checkout. Confirm `origin` points to `https://github.com/NightShift-Network/NightShift-source.git` with `git remote -v`.
-2. Create a fine-grained GitHub token with Contents read/write access to `NightShift-proxy`. Add it to the local `.env` as `PROXY_REPO_TOKEN=<token>`. Never paste the token into commands, chat, or tracked files.
-3. Confirm `.env` is ignored with `git check-ignore -q .env`. If this exits nonzero, stop and fix `.gitignore` before adding a token. `git status --short` should not list `.env`.
-4. Commit the intended source changes on `main`:
+Publishing runs in GitHub Actions. Every push to `main` on `NightShift-source` triggers `.github/workflows/publish-proxy.yml`, which checks out the pushed commit, runs `npm ci`, installs the frontend transformation tools, and runs `npm run publish:proxy`. That clones `NightShift-proxy` temporarily, regenerates the distribution, commits it as `Publish source <commit>`, and pushes proxy `main`. Runs are serialized (`concurrency: publish-proxy`), so quick successive pushes publish in order. The workflow can also be started from the Actions tab with **Run workflow**. Because every push to `main` publishes, push to `main` only what is ready to be public; do in-progress work on other branches.
+
+1. One-time setup: create a fine-grained GitHub token with Contents read/write access to `NightShift-proxy` and save it as the `PROXY_REPO_TOKEN` repository secret (Settings → Secrets and variables → Actions). Never paste the token into commands, chat, or tracked files.
+2. Commit the intended source changes on `main` and push:
 
 ```sh
 git add -A
 git commit -m "Describe the source change"
+git push origin main
 ```
 
-5. Run `./publish.sh` from the source checkout. It verifies the source remote is `NightShift-source`, the current branch is `main`, and the worktree is clean; installs runtime and frontend transformation dependencies; pushes source `main` using the normal Git credentials configured for `origin`; then clones `NightShift-proxy` temporarily, commits generated changes, and pushes proxy `main` using `PROXY_REPO_TOKEN`.
-6. Open both repositories and verify their latest commits. In `NightShift-proxy`, check the generated README and `SOURCE_COMMIT.txt`; the recorded source commit should match `git rev-parse HEAD` in the source checkout.
+   `./publish.sh` does the same push after checking that `origin` points to `NightShift-source`, the branch is `main`, and the worktree is clean.
+3. Open the Actions tab and confirm the `Publish proxy` run succeeded. In `NightShift-proxy`, check the generated README and `SOURCE_COMMIT.txt`; the recorded source commit should match `git rev-parse HEAD` in the source checkout.
 
-If `publish.sh` says the worktree is dirty, commit the intended source changes, then rerun it. If the source push fails, check that `origin` authentication has write access to `NightShift-source` and that remote `main` can be fast-forwarded to local `main`; reconcile divergent histories before retrying. The proxy publish is not attempted after a source push failure. If the proxy push fails, confirm the token is valid, has Contents read/write access to `NightShift-proxy`, and has not expired; replace it in `.env` without printing it, then rerun. A retry pushes source `main` again and regenerates the proxy distribution. If dependency installation fails, resolve the Node.js/npm or network issue and rerun. The publish script removes its temporary proxy checkout on success or failure, so retrying starts with a fresh clone.
+If the workflow fails with a missing-secret error, add `PROXY_REPO_TOKEN` as described above. If the proxy push fails with an authentication error, the token has probably expired or lost access: create a new one and replace the secret, then re-run the workflow from the Actions tab. If dependency installation fails, fix the cause, push again or re-run the job. The workflow's proxy checkout lives in the runner's temporary directory, so each run starts with a fresh clone; if `NightShift-proxy` already matches the commit, the run succeeds without pushing.
+
+Local fallback: `./publish.sh --local` publishes from your machine. Add the token to the local `.env` as `PROXY_REPO_TOKEN=<token>`, and confirm `.env` is ignored with `git check-ignore -q .env` (if this exits nonzero, fix `.gitignore` before adding a token). The script verifies the remote, branch, and clean worktree; installs runtime and transformation dependencies; pushes source `main` with the normal credentials for `origin`; then runs the proxy publish with the token. The proxy publish is not attempted after a source push failure. Because the push also starts the workflow, the local proxy push may be rejected if the workflow publishes first; NightShift-proxy is then already current.
 
 Treat the proxy repository as generated output: make fixes in `NightShift-source`, then publish again. Do not copy distribution files back into the source repo or edit generated proxy files by hand. To create a local build without publishing, use `npm run build:proxy -- /path/to/output`.
 

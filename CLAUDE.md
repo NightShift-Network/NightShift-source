@@ -11,7 +11,8 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 - `npm install` — install dependencies.
 - `npm start` — run the server on port 3000 (`PORT=8080 npm start` to change). Open `http://localhost:3000`.
 - `npm run build:proxy -- /path/to/output` — generate the minified/obfuscated distribution into a **separate** output dir (the script refuses to write into the source root).
-- `npm run publish:proxy` / `./publish.sh` — build and push the distribution to `NightShift-Network/NightShift-proxy` (requires `PROXY_REPO_TOKEN` in an ignored `.env`).
+- Publishing is automatic: every push to `main` runs `.github/workflows/publish-proxy.yml`, which builds and pushes the distribution to `NightShift-Network/NightShift-proxy` using the `PROXY_REPO_TOKEN` repository secret. It can also be run by hand from the Actions tab.
+- `./publish.sh` — check for a clean `main` and push it (the workflow then publishes). `./publish.sh --local` / `npm run publish:proxy` — publish from this machine instead (requires `PROXY_REPO_TOKEN` in the environment or an ignored `.env`).
 - `docker compose up --build` — run containerized; binds `127.0.0.1:${NIGHTSHIFT_PORT:-3005}` and mounts `../NightShift-data/plugins` read-only.
 
 There is **no lint and no test framework configured**. Verify changes manually in the browser. If you add tests, put them under `tests/` and document the command.
@@ -35,12 +36,12 @@ NightShift is a self-hosted web proxy ("browser after dark") built on MercuryWor
 
 **`nightshift://` internal pages.** `app.js` holds an allowlist of app-internal routes (newtab, settings, history, bookmarks, plugins, about, privacy, diagnostics, shortcuts, help). The allowlist, the bottom navigation in `index.html`, the `nightshift://shortcuts` list, and the `keydown` handler must stay mutually in sync.
 
-**Scripts (`scripts/`).** `publish-proxy.mjs` copies git-tracked files (minus `AGENTS.md`, itself, `.github/`) into an output dir, minifying HTML/CSS and obfuscating JS, and writes `SOURCE_COMMIT.txt`. `sync-proxy.mjs` clones `NightShift-proxy`, applies the build, and pushes using a temporary git askpass helper fed from `PROXY_REPO_TOKEN`.
+**Scripts (`scripts/`).** `publish-proxy.mjs` copies git-tracked files (minus `AGENTS.md`, `CLAUDE.md`, itself, and `.github/`) into an output dir, minifying HTML/CSS and obfuscating JS, and writes `SOURCE_COMMIT.txt`. `sync-proxy.mjs` clones `NightShift-proxy`, applies the build, and pushes using a temporary git askpass helper fed from `PROXY_REPO_TOKEN` (read from the environment first, then `.env`). `.github/workflows/publish-proxy.yml` runs it on every push to `main`; the publisher excludes `.github/` from the distribution.
 
 ## Source vs. distribution
 
-This repo (`NightShift-source`) is the readable canonical source. The published `NightShift-proxy` repo is **generated output** — obfuscated/minified to be harder for web filters to fingerprint. Never hand-edit generated files or copy them back; make the change here and publish. Commit source changes before publishing so `SOURCE_COMMIT.txt` matches.
+This repo (`NightShift-source`) is the readable canonical source. The published `NightShift-proxy` repo is **generated output** — obfuscated/minified to be harder for web filters to fingerprint. Never hand-edit generated files or copy them back; make the change here and publish. Commit source changes before publishing so `SOURCE_COMMIT.txt` matches; pushing to `main` publishes, so only push work that is ready to go public.
 
 ## Conventions
 
-Two-space indent across JS/JSON/HTML/CSS. Server uses ES modules. `camelCase` in JS, kebab-case for CSS classes/IDs. Keep dependencies minimal and reuse the existing `localStorage` patterns. The bookmarks bar stays hidden when the saved list is empty. Short imperative commit subjects. Secrets (notably `PROXY_REPO_TOKEN`) stay out of source — only in the git-ignored `.env`.
+Two-space indent across JS/JSON/HTML/CSS. Server uses ES modules. `camelCase` in JS, kebab-case for CSS classes/IDs. Keep dependencies minimal and reuse the existing `localStorage` patterns. The bookmarks bar stays hidden when the saved list is empty. Short imperative commit subjects. Secrets (notably `PROXY_REPO_TOKEN`) stay out of source — only in the GitHub Actions secret or the git-ignored `.env`.

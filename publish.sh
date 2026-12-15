@@ -1,6 +1,25 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+# Default: push source main; the "Publish proxy" GitHub Actions workflow then
+# builds and publishes NightShift-proxy. Use --local to publish from this
+# machine instead (needs PROXY_REPO_TOKEN in the ignored .env).
+local_publish=false
+case "${1:-}" in
+  "") ;;
+  --local) local_publish=true ;;
+  -h|--help)
+    echo "Usage: ./publish.sh [--local]"
+    echo "  (default)  push source main; GitHub Actions publishes NightShift-proxy"
+    echo "  --local    also build and publish NightShift-proxy from this machine"
+    exit 0
+    ;;
+  *)
+    echo "Unknown option: $1 (see ./publish.sh --help)" >&2
+    exit 1
+    ;;
+esac
+
 repo_root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 cd "$repo_root"
 
@@ -25,6 +44,19 @@ case "$origin_url" in
     ;;
 esac
 
+if [[ -n "$(git status --porcelain)" ]]; then
+  echo "Commit the source changes before publishing so SOURCE_COMMIT.txt points to the published code." >&2
+  exit 1
+fi
+
+if [[ "$local_publish" != true ]]; then
+  echo "Pushing NightShift-source main..."
+  git push origin main
+  echo "Pushed. The \"Publish proxy\" GitHub Actions workflow now publishes NightShift-proxy."
+  echo "Check its progress in the repository's Actions tab."
+  exit 0
+fi
+
 if ! command -v node >/dev/null 2>&1 || ! command -v npm >/dev/null 2>&1; then
   echo "Node.js and npm are required to publish NightShift Proxy." >&2
   exit 1
@@ -45,11 +77,6 @@ if ! grep -Eq '^[[:space:]]*PROXY_REPO_TOKEN[[:space:]]*=[[:space:]]*[^[:space:]
   exit 1
 fi
 
-if [[ -n "$(git status --porcelain)" ]]; then
-  echo "Commit the source changes before publishing so SOURCE_COMMIT.txt points to the published code." >&2
-  exit 1
-fi
-
 npm install
 npm install --no-save --package-lock=false clean-css@5 html-minifier-terser@7 javascript-obfuscator@4
 if [[ -n "$(git status --porcelain)" ]]; then
@@ -60,5 +87,6 @@ fi
 echo "Pushing NightShift-source main..."
 git push origin main
 
-echo "Publishing generated NightShift-proxy main..."
+echo "Publishing generated NightShift-proxy main from this machine..."
+echo "(The GitHub Actions workflow also publishes this push. If the proxy push below is rejected because the workflow got there first, NightShift-proxy is already up to date.)"
 npm run publish:proxy
