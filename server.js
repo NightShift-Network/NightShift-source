@@ -5,6 +5,7 @@ import { createRequire } from "node:module";
 import express from "express";
 import { scramjetPath } from "@mercuryworkshop/scramjet/path";
 import { server as wisp } from "@mercuryworkshop/wisp-js/server";
+import { createAuth } from "./auth.js";
 import { parseTorSocks, torRoutingRequested, createOnionDnsMethod, createOnionTCPSocketClass } from "./onion.js";
 
 const require = createRequire(import.meta.url);
@@ -16,6 +17,14 @@ app.use((req, res, next) => {
   res.setHeader("Cross-Origin-Opener-Policy", "same-origin");
   next();
 });
+
+const auth = createAuth();
+if (auth.enabled) {
+  app.use(auth.middleware);
+  console.log("Password protection is enabled.");
+} else {
+  app.get("/api/auth", (req, res) => res.json({ enabled: false, authenticated: true }));
+}
 
 app.use("/scram", express.static(scramjetPath));
 app.use("/controller", express.static(packageDist("@mercuryworkshop/scramjet-controller")));
@@ -109,6 +118,11 @@ const server = http.createServer(app);
 server.on("upgrade", (req, socket, head) => {
   const pathname = new URL(req.url || "/", "http://localhost").pathname;
   if (pathname !== "/wisp/") {
+    socket.destroy();
+    return;
+  }
+  if (auth.enabled && !auth.upgradeAllowed(req)) {
+    socket.write("HTTP/1.1 401 Unauthorized\r\nConnection: close\r\nContent-Length: 0\r\n\r\n");
     socket.destroy();
     return;
   }

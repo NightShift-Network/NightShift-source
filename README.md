@@ -41,6 +41,18 @@ sudo ./setup.sh --update
 
 `--update` fast-forwards the checkout and rebuilds the container; it requires a clean Git working tree. To remove the container and Nginx site, run `sudo ./setup.sh --remove`. Add `--delete-certificate` to remove its Let's Encrypt certificate too.
 
+### Password protection
+
+NightShift can optionally require a password before anything (the UI, the service worker, and the `/wisp/` transport) is served. It is **off by default**.
+
+```sh
+sudo ./setup.sh --domain example.com --email you@example.com --password   # at install time
+sudo ./setup.sh --set-password      # set or change it on a running install
+sudo ./setup.sh --remove-password   # turn it off
+```
+
+`--password` prompts twice (min 8 characters); use `--password-file FILE` for unattended installs, and `--interactive` offers the choice in the wizard. Only a salted scrypt hash and a random session secret are stored, in the root-only `.nightshift.env`. Sign-in sets a signed 30-day `HttpOnly` cookie, repeated failures lock an address out for 15 minutes, and Settings → Privacy & safety shows a Log out button. Changing or removing the password signs everyone out. For local `npm start`, set `AUTH_PASSWORD=...` in `.env` or the environment.
+
 ### Tor onion sites
 
 NightShift routes `.onion` destinations through Tor while leaving all other traffic direct. A bundled Tor sidecar is **enabled by default**; the installer starts it automatically. To disable onion routing:

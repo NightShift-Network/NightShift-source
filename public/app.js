@@ -1882,6 +1882,10 @@
   });
   document.querySelector("#panic-key-clear")?.addEventListener("click", () => { panicKeyDraft = ""; panicKeyInput.value = ""; });
   document.querySelector("#clear-browsing")?.addEventListener("click", quickClear);
+  fetch("/api/auth", { cache: "no-store" })
+    .then(response => response.ok ? response.json() : null)
+    .then(info => { if (info?.enabled) document.querySelector("#logout-form")?.removeAttribute("hidden"); })
+    .catch(() => {});
   const importSettingsFile = document.querySelector("#import-settings-file");
   document.querySelector("#import-settings").addEventListener("click", () => importSettingsFile.click());
   importSettingsFile.addEventListener("change", () => {

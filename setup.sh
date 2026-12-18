@@ -21,6 +21,8 @@ INTERACTIVE="no"
 DELETE_CERTIFICATE="no"
 TOR_CHOICE=""
 TOR_SOCKS_ARG=""
+AUTH_CHOICE=""
+AUTH_PASSWORD_FILE=""
 
 add_domains() {
   local input="$1"
@@ -99,6 +101,82 @@ write_tor_env() {
   rm -f "$tmp"
 }
 
+read_saved_auth_hash() {
+  [[ -f $ENV_FILE ]] && sed -n 's/^NIGHTSHIFT_AUTH_HASH=//p' "$ENV_FILE" | tail -n 1
+}
+
+read_saved_auth_secret() {
+  [[ -f $ENV_FILE ]] && sed -n 's/^NIGHTSHIFT_AUTH_SECRET=//p' "$ENV_FILE" | tail -n 1
+}
+
+# Prints a scrypt hash (scrypt.<salt>.<hash>, compatible with auth.js) for the
+# password on stdin. The password never appears in a process argument list.
+hash_password() {
+  if command -v python3 >/dev/null 2>&1; then
+    python3 -c 'import hashlib,os,sys
+pw=sys.stdin.buffer.read()
+salt=os.urandom(16)
+print("scrypt."+salt.hex()+"."+hashlib.scrypt(pw,salt=salt,n=16384,r=8,p=1,dklen=32).hex())'
+  elif command -v node >/dev/null 2>&1; then
+    node -e 'const c=require("crypto");let d="";process.stdin.on("data",x=>d+=x).on("end",()=>{const s=c.randomBytes(16);console.log("scrypt."+s.toString("hex")+"."+c.scryptSync(d,s,32,{N:16384,r:8,p:1}).toString("hex"))})'
+  else
+    echo "python3 or node is required to hash the password." >&2
+    return 1
+  fi
+}
+
+# Resolves AUTH_HASH/AUTH_SECRET from --password/--password-file/--no-password,
+# or keeps the saved values when no auth flag was given.
+resolve_auth() {
+  AUTH_HASH=""
+  AUTH_SECRET=""
+  case "$AUTH_CHOICE" in
+    off) return 0 ;;
+    password)
+      local pw="" confirm_pw=""
+      if [[ -n $AUTH_PASSWORD_FILE ]]; then
+        [[ -r $AUTH_PASSWORD_FILE ]] || { echo "Cannot read password file: $AUTH_PASSWORD_FILE" >&2; exit 2; }
+        IFS= read -r pw < "$AUTH_PASSWORD_FILE" || true
+      else
+        if [[ ! -r /dev/tty ]]; then
+          echo "--password needs an interactive terminal; use --password-file FILE instead." >&2
+          exit 2
+        fi
+        while true; do
+          read -r -s -p "Choose a NightShift password (min 8 chars): " pw </dev/tty || exit 1; echo >&2
+          read -r -s -p "Confirm password: " confirm_pw </dev/tty || exit 1; echo >&2
+          if [[ $pw != "$confirm_pw" ]]; then echo "Passwords do not match." >&2
+          elif (( ${#pw} < 8 )); then echo "Password must be at least 8 characters." >&2
+          else break; fi
+        done
+      fi
+      if (( ${#pw} < 8 || ${#pw} > 1024 )); then
+        echo "Password must be 8 to 1024 characters." >&2
+        exit 2
+      fi
+      AUTH_HASH="$(printf '%s' "$pw" | hash_password)" || exit 1
+      AUTH_SECRET="$(openssl rand -hex 32 2>/dev/null || head -c 32 /dev/urandom | od -An -tx1 | tr -d ' \n')"
+      ;;
+    *)
+      AUTH_HASH="$(read_saved_auth_hash || true)"
+      AUTH_SECRET="$(read_saved_auth_secret || true)"
+      ;;
+  esac
+}
+
+write_auth_env() {
+  local tmp
+  tmp="$(mktemp)"
+  if [[ -f $ENV_FILE ]]; then
+    awk '!/^(NIGHTSHIFT_AUTH_HASH|NIGHTSHIFT_AUTH_SECRET)=/' "$ENV_FILE" > "$tmp"
+  fi
+  if [[ -n $AUTH_HASH && -n $AUTH_SECRET ]]; then
+    printf 'NIGHTSHIFT_AUTH_HASH=%s\nNIGHTSHIFT_AUTH_SECRET=%s\n' "$AUTH_HASH" "$AUTH_SECRET" >> "$tmp"
+  fi
+  install -m 600 "$tmp" "$ENV_FILE"
+  rm -f "$tmp"
+}
+
 # Removes the Tor sidecar container when onion routing is not using it.
 remove_tor_sidecar() {
   if [[ $TOR_SIDECAR != yes ]] && command -v docker >/dev/null 2>&1; then
@@ -160,6 +238,11 @@ Options:
   --no-tor                Disable onion routing and remove the Tor sidecar
   --tor-socks HOST:PORT   Enable onion routing via an existing Tor SOCKS proxy
   --tor-status            Check onion routing health (sidecar, bootstrap, reachability)
+  --password              Require a password to use NightShift (prompts; keeps any saved one if omitted)
+  --password-file FILE    Same, reading the password from the first line of FILE
+  --no-password           Turn password protection off
+  --set-password          Set/change the password on a running install (no other changes)
+  --remove-password       Turn password protection off on a running install
   --start                 Start the container
   --stop                  Stop the container
   --restart               Restart the container
@@ -241,6 +324,14 @@ while (($#)); do
       [[ $# -ge 2 ]] || { echo "--tor-socks needs a HOST:PORT value" >&2; exit 2; }
       TOR_CHOICE="external"; TOR_SOCKS_ARG="$2"; shift 2
       ;;
+    --password) AUTH_CHOICE="password"; shift ;;
+    --password-file)
+      [[ $# -ge 2 && -n $2 ]] || { echo "--password-file needs a file path" >&2; exit 2; }
+      AUTH_CHOICE="password"; AUTH_PASSWORD_FILE="$2"; shift 2
+      ;;
+    --no-password) AUTH_CHOICE="off"; shift ;;
+    --set-password) AUTH_CHOICE="password"; MODE="auth"; shift ;;
+    --remove-password) AUTH_CHOICE="off"; MODE="auth"; shift ;;
     --tor-status|--tor-check) MODE="tor_status"; shift ;;
     --help|-h) usage; exit 0 ;;
     *) echo "Unknown option: $1" >&2; usage >&2; exit 2 ;;
@@ -657,6 +748,18 @@ interactive_setup() {
     echo ""
   fi
 
+  if [[ -z $AUTH_CHOICE && $INTERACTIVE == yes ]]; then
+    local want_pw=""
+    if [[ -n "$(read_saved_auth_hash || true)" ]]; then
+      read -r -p "Password protection is on. [k]eep, [c]hange, or [r]emove? [k]: " want_pw </dev/tty || exit 1
+      case "$want_pw" in c|C) AUTH_CHOICE="password" ;; r|R) AUTH_CHOICE="off" ;; esac
+    else
+      read -r -p "Require a password to use NightShift? [y/N]: " want_pw </dev/tty || exit 1
+      [[ $want_pw == y || $want_pw == Y || $want_pw == yes ]] && AUTH_CHOICE="password"
+    fi
+    echo ""
+  fi
+
   echo "--------------------------------------------------"
   echo "NightShift Setup Summary:"
   if [[ ${#DOMAINS[@]} -eq 1 ]]; then
@@ -667,6 +770,11 @@ interactive_setup() {
   fi
   echo "  Contact Email: $EMAIL"
   echo "  Host Port:     ${PORT_ARG:-${PORT:-3005}} (127.0.0.1:${PORT_ARG:-${PORT:-3005}})"
+  case "$AUTH_CHOICE" in
+    password) echo "  Password:      required (you will be asked to choose it)" ;;
+    off) echo "  Password:      disabled" ;;
+    *) [[ -n "$(read_saved_auth_hash || true)" ]] && echo "  Password:      required (unchanged)" || echo "  Password:      not required" ;;
+  esac
   echo "--------------------------------------------------"
   if ! confirm "Proceed with setup?"; then
     echo "Setup cancelled."
@@ -734,6 +842,12 @@ case "$TOR_CHOICE" in
     fi
     ;;
 esac
+
+# Password protection. Skipped on the first pass of --update, which re-execs
+# itself and would otherwise prompt twice.
+if [[ $MODE == setup || $MODE == auth || ( $MODE == update && -n ${NIGHTSHIFT_UPDATE_REEXEC:-} ) ]]; then
+  resolve_auth
+fi
 
 COMPOSE=(docker compose --project-name nightshift --env-file "$ENV_FILE" -f "$SCRIPT_DIR/compose.yaml")
 [[ $TOR_SIDECAR == yes ]] && COMPOSE+=(--profile tor)
@@ -848,9 +962,22 @@ case "$MODE" in
     update_plugin_stores
     [[ -f $ENV_FILE ]] || { printf 'NIGHTSHIFT_PORT=%s\n' "$PORT" > "$ENV_FILE"; chmod 600 "$ENV_FILE"; }
     write_tor_env
+    write_auth_env
     remove_tor_sidecar
     "${COMPOSE[@]}" up -d --build
     ensure_tor_sidecar
+    exit 0
+    ;;
+  auth)
+    command -v docker >/dev/null || { echo "Docker is not installed; run setup first." >&2; exit 1; }
+    [[ -f $ENV_FILE ]] || { echo "NightShift is not set up yet; run setup first." >&2; exit 1; }
+    write_auth_env
+    "${COMPOSE[@]}" up -d --no-build "${TARGET_SERVICES[@]}"
+    if [[ -n $AUTH_HASH ]]; then
+      echo "Password protection is ON. Existing sessions were signed out."
+    else
+      echo "Password protection is OFF."
+    fi
     exit 0
     ;;
   plugins)
@@ -1126,6 +1253,7 @@ printf 'NIGHTSHIFT_PORT=%s\nNIGHTSHIFT_DOMAIN=%s\nNIGHTSHIFT_DOMAINS="%s"\nNIGHT
 install -m 600 "$tmp_env" "$ENV_FILE"
 rm -f "$tmp_env"
 write_tor_env
+write_auth_env
 
 # A previous manual setup may have put this hostname in Ubuntu's default site.
 # Preserve a backup and disable only that file when it contains no other named
@@ -1217,6 +1345,9 @@ if [[ $TOR_SIDECAR == yes ]]; then
   ensure_tor_sidecar
 elif [[ -n $TOR_SOCKS_VALUE ]]; then
   echo "Onion routing is enabled via Tor SOCKS at $TOR_SOCKS_VALUE."
+fi
+if [[ -n $AUTH_HASH ]]; then
+  echo "Password protection is enabled. Change it with: sudo ./setup.sh --set-password"
 fi
 
 write_http_site() {

@@ -26,6 +26,7 @@ NightShift is a self-hosted web proxy ("browser after dark") built on MercuryWor
 - Handles the `/wisp/` WebSocket upgrade via `wisp-js` — this is the actual proxy transport. All destination traffic exits from the NightShift host. Only `/wisp/` upgrades are accepted; everything else is destroyed.
 - Serves `GET /api/plugins` by scanning the plugins directory (`NIGHTSHIFT_PLUGINS_DIR`, default sibling `../NightShift-data/plugins`), and static-serves `/plugins`. Plugin discovery, manifest validation, and the asset-URL sanitization all live in this handler.
 - Sets `Cross-Origin-Opener-Policy: same-origin` but **deliberately omits COEP** — `require-corp`/`credentialless` breaks the interactive-entertainment iframes. Don't reintroduce COEP (server, proxy, or Nginx).
+- Installs the optional password gate from `auth.js` as the first middleware (see Password protection below).
 - Tunes Wisp DNS (public resolvers, IPv4-first, long TTL) via `WISP_DNS_SERVERS`. Note: do **not** enable a per-host stream limit — the upstream wisp-js implementation crashes the server.
 
 **Frontend (`public/`).** Plain, dependency-light files:
@@ -35,6 +36,8 @@ NightShift is a self-hosted web proxy ("browser after dark") built on MercuryWor
 - `404.html`, `fonts.css` (self-hosted DM Sans/DM Mono), `images/`, `fonts/`.
 
 **`nightshift://` internal pages.** `app.js` holds an allowlist of app-internal routes (newtab, settings, history, downloads, bookmarks, plugins, about, privacy, diagnostics, shortcuts, help). The allowlist, the bottom navigation in `index.html`, the `nightshift://shortcuts` list, and the `keydown` handler must stay mutually in sync.
+
+**Password protection (`auth.js`).** Opt-in and off by default. Enabled only when `AUTH_PASSWORD_HASH` (`scrypt.<saltHex>.<hashHex>`) or, for local `npm start`, plaintext `AUTH_PASSWORD` is set; `AUTH_SESSION_SECRET` signs the 30-day `ns_auth` HttpOnly cookie. When on, every HTTP request except `/login`, `/logout`, `/api/auth`, `/fonts.css`, `/fonts/` and `/images/` needs the cookie (navigations redirect to `/login`, others get 401) and `/wisp/` upgrades are refused without it. Logins are rate limited per IP (last `X-Forwarded-For` entry): 5 failures lock out for 15 minutes. `setup.sh` configures it with `--password`, `--password-file FILE`, `--no-password`, `--set-password`, `--remove-password` and an interactive prompt, hashing via python3/node and saving `NIGHTSHIFT_AUTH_HASH`/`NIGHTSHIFT_AUTH_SECRET` in `.nightshift.env` (mapped in `compose.yaml`). The `Dockerfile` must copy `auth.js` next to `server.js`. Settings shows a Log out button only when `/api/auth` reports it enabled.
 
 **Scripts (`scripts/`).** `publish-proxy.mjs` copies git-tracked files (minus `AGENTS.md`, `CLAUDE.md`, itself, and `.github/`) into an output dir, minifying HTML/CSS and obfuscating JS, and writes `SOURCE_COMMIT.txt`. `sync-proxy.mjs` clones `NightShift-proxy`, applies the build, and pushes using a temporary git askpass helper fed from `PROXY_REPO_TOKEN` (read from the environment first, then `.env`). `.github/workflows/publish-proxy.yml` runs it on every push to `main`; the publisher excludes `.github/` from the distribution.
 

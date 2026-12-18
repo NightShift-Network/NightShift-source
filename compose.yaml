@@ -11,6 +11,10 @@ services:
       # Onion-only routing. Empty disables it; the installer sets this to
       # tor:9050 for the sidecar below, or to a custom SOCKS endpoint.
       TOR_SOCKS: "${NIGHTSHIFT_TOR_SOCKS:-}"
+      # Optional password gate. Empty disables it; the installer sets these
+      # via setup.sh --password / --no-password.
+      AUTH_PASSWORD_HASH: "${NIGHTSHIFT_AUTH_HASH:-}"
+      AUTH_SESSION_SECRET: "${NIGHTSHIFT_AUTH_SECRET:-}"
     extra_hosts:
       # Lets a custom TOR_SOCKS point at a Tor daemon running on the host.
       - "host.docker.internal:host-gateway"
