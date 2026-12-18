@@ -224,10 +224,10 @@
             <button id="clear-browsing" class="settings-add" type="button">Clear browsing data now</button>
           </div>
           <p class="settings-help">Clears history, downloads, open tabs, and recent diagnostics. Bookmarks and settings are kept.</p>
-          <form id="logout-form" method="post" action="/logout" hidden>
-            <div class="backup-actions"><button class="settings-add" type="submit">Log out</button></div>
+          <div id="logout-section" hidden>
+            <div class="backup-actions"><button id="logout-button" class="settings-add" type="button">Log out</button></div>
             <p class="settings-help">This NightShift instance is password protected. Logging out ends this browser's session.</p>
-          </form>
+          </div>
         </section>
         <section class="settings-section">
           <h3>Backup</h3>

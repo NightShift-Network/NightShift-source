@@ -1884,8 +1884,22 @@
   document.querySelector("#clear-browsing")?.addEventListener("click", quickClear);
   fetch("/api/auth", { cache: "no-store" })
     .then(response => response.ok ? response.json() : null)
-    .then(info => { if (info?.enabled) document.querySelector("#logout-form")?.removeAttribute("hidden"); })
+    .then(info => { if (info?.enabled) document.querySelector("#logout-section")?.removeAttribute("hidden"); })
     .catch(() => {});
+  // A plain button, not a nested <form>: forms cannot nest, and a nested one
+  // broke the settings form (Save button orphaned, Log out saved settings).
+  document.querySelector("#logout-button")?.addEventListener("click", async () => {
+    try {
+      const response = await fetch("/logout", { method: "POST", credentials: "same-origin", redirect: "manual" });
+      if (!response.ok && response.type !== "opaqueredirect") throw new Error(`Logout failed (${response.status})`);
+    } catch (error) {
+      console.error(error);
+      notify("Could not log out. Try again.");
+      return;
+    }
+    // Navigate this frame (works inside about:blank/blob cloaks too).
+    location.assign("/login");
+  });
   const importSettingsFile = document.querySelector("#import-settings-file");
   document.querySelector("#import-settings").addEventListener("click", () => importSettingsFile.click());
   importSettingsFile.addEventListener("change", () => {
