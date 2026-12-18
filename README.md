@@ -125,6 +125,10 @@ Install `cloudflared` on the host, create a named tunnel, and configure its publ
 
 Site compatibility varies, and some destinations restrict proxy traffic or depend on browser features that are difficult to proxy.
 
+## AI usage
+
+NightShift is developed with the help of AI coding assistants, mainly Anthropic's Claude Code. The maintainer directs the work, and commits made with its help carry a `Co-Authored-By` trailer. The same note appears on the in-app `nightshift://about` page.
+
 ## Source and distribution
 
 Make changes in this readable source repository. The publisher generates the distribution by obfuscating frontend JavaScript and minifying HTML and CSS. Do not edit generated files by hand.

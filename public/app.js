@@ -1113,6 +1113,7 @@
       }).catch(() => addNote("Could not load the installed plugin list."));
     } else if (page === "about") {
       addNote("NightShift routes web pages through the configured proxy connection. The project source and release notes are available here:");
+      addNote("AI usage: NightShift is developed with the help of AI coding assistants (Anthropic's Claude Code). The maintainer directs the work, and commits made with its help are credited as co-authored.");
       addRow("NightShift source", "GitHub repository", "https://github.com/NightShift-Network/NightShift-source");
       addRow("Created by palmtree890", "GitHub profile", "https://github.com/palmtree890");
     } else if (page === "privacy") {
