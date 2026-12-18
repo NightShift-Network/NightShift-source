@@ -1504,12 +1504,40 @@
     client.Proxy("EventTarget.prototype.dispatchEvent", watchDetached);
   }
 
+  // Links with target="_blank" and window.open() would otherwise spawn a real
+  // browser tab, outside NightShift. Open them as a NightShift tab instead.
+  function interceptNewWindows(client, win) {
+    const { addEventListener } = EventTarget.prototype;
+    const isNewWindowTarget = value => /^_(blank|new)$/i.test(String(value || "").trim());
+    const openHere = value => {
+      let url;
+      try { url = new URL(String(value), client.url.href); } catch { return false; }
+      if (!/^https?:$/.test(url.protocol)) return false;
+      createTab(url.href);
+      return true;
+    };
+    addEventListener.call(win, "click", event => {
+      if (event.defaultPrevented || event.button) return;
+      const link = event.composedPath().find(node => node?.localName === "a" && node.hasAttribute("href"));
+      if (!link || !isNewWindowTarget(link.getAttribute("target")) || link.hasAttribute("download")) return;
+      if (openHere(link.href)) event.preventDefault();
+    });
+    client.Proxy("window.open", {
+      apply(ctx) {
+        const [url, target] = ctx.args;
+        if (!url || (target !== undefined && target !== "" && !isNewWindowTarget(target))) return;
+        if (openHere(url)) ctx.return(null);
+      },
+    });
+  }
+
   function installFrameHooks(browserFrame) {
     const { Tap } = window.$scramjet;
     const { init, fetch: fetchHooks } = browserFrame.hooks;
     Tap.tap(init.post, ({ window: win, client }) => {
       fixHistoryUrls(client);
       interceptDownloadLinks(client, win);
+      interceptNewWindows(client, win);
     });
 
     const downloads = new WeakMap();
