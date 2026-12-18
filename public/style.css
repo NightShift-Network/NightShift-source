@@ -8,7 +8,7 @@
 .page-loading{position:absolute;inset:0;z-index:3;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;background:#101110e8;color:#e9ece6;text-align:center;pointer-events:none}.page-loading[hidden]{display:none}.page-loading strong{font-size:14px;font-weight:500}.page-loading>span:last-child{max-width:min(420px,calc(100% - 40px));color:#939a90;font-size:11px;line-height:1.6}.loading-spinner{width:25px;height:25px;border:2px solid #434a3e;border-top-color:var(--lime);border-radius:50%;animation:loading-spin .8s linear infinite}@keyframes loading-spin{to{transform:rotate(360deg)}}
 .loading-retry{pointer-events:auto;padding:8px 11px;border:1px solid #687c55;border-radius:7px;background:#1a2117;color:var(--lime);font:500 11px var(--font);cursor:pointer}.loading-retry:hover{background:#252e20}.loading-retry:disabled{opacity:.6;cursor:wait}.loading-retry[hidden]{display:none}
 .cloak-icon-label{margin-top:14px}
-.settings-backdrop{padding:0;background:#101110;backdrop-filter:none}.settings-dialog{width:100%;height:100%;height:100dvh;max-height:none;padding:0 24px;border:0;border-radius:0;display:flex;flex-direction:column;overflow:hidden;box-shadow:none}.settings-heading{width:min(650px,100%);margin:0 auto;padding:24px 0 14px;flex:none}#settings-form{width:min(650px,100%);margin:0 auto;flex:1;min-height:0;overflow:auto;padding:0 0 max(18px,env(safe-area-inset-bottom));scrollbar-color:#3b4238 transparent}.settings-actions{position:sticky;bottom:0;z-index:2;margin:14px 0 0;padding:14px 0;background:#171a17;border-top:1px solid #30352e}.settings-section{padding-top:17px;margin-top:17px}.settings-section:first-of-type{padding-top:0;margin-top:0}@media(max-height:700px){.settings-dialog{padding:0 18px}.settings-heading{padding:16px 0 10px}.settings-actions{padding:10px 0}.settings-section{padding-top:12px;margin-top:12px}}
+.settings-backdrop{padding:0;background:#101110;backdrop-filter:none}.settings-dialog{width:100%;height:100%;max-height:none;padding:0 24px;border:0;border-radius:0;display:flex;flex-direction:column;overflow:hidden;box-shadow:none}.settings-heading{width:100%;margin:0;padding:24px 0 14px;flex:none}#settings-form{width:100%;margin:0;flex:1;min-height:0;overflow:auto;padding:0 0 max(18px,env(safe-area-inset-bottom));scrollbar-color:#3b4238 transparent}.settings-actions{position:sticky;bottom:0;z-index:2;margin:14px 0 0;padding:14px 0;background:#171a17;border-top:1px solid #30352e}.settings-section{padding-top:17px;margin-top:17px}.settings-section:first-of-type{padding-top:0;margin-top:0}@media(max-height:700px){.settings-dialog{padding:0 18px}.settings-heading{padding:16px 0 10px}.settings-actions{padding:10px 0}.settings-section{padding-top:12px;margin-top:12px}}
 label[for="cloak-title"]{margin-top:16px}
 .backup-actions{display:flex;flex-wrap:wrap;gap:8px}
 .games-tab{min-width:112px}.games-tab-icon{font-size:13px}.games-view{position:absolute;inset:0;z-index:2;overflow:auto;padding:clamp(22px,4vw,48px);background:radial-gradient(ellipse at 50% 0,#1b201b 0,#101110 58%)}.games-view[hidden]{display:none}.games-heading{width:min(1180px,100%);margin:0 auto 22px}.games-kicker{color:var(--lime);font:9px var(--mono);letter-spacing:.16em}.games-heading h2{margin:9px 0 4px;color:#f0f2ed;font-size:clamp(26px,4vw,36px);font-weight:500;letter-spacing:-.05em}.games-heading p{margin:0;color:#858c82;font-size:12px}.games-status{width:min(1180px,100%);margin:25px auto;color:#aab1a4;font:11px var(--mono)}.games-status[hidden]{display:none}.lumin-games{width:min(1180px,100%);min-height:300px;margin:0 auto;color:var(--text)}.icon-button:disabled{opacity:.4;cursor:default}@media(max-width:650px){.games-view{padding:23px 14px}.games-heading{margin-bottom:16px}}
@@ -59,7 +59,7 @@ label[for="cloak-title"]{margin-top:16px}
 .internal-links::-webkit-scrollbar{display:none}
 .internal-links a{flex:none;color:#737b70;text-decoration:none;font:8px var(--mono);letter-spacing:.04em}
 .internal-links a:hover,.internal-links a[href="nightshift://help"]{color:var(--lime)}
-.settings-backdrop{z-index:10}
+.settings-backdrop{z-index:10;bottom:36px}
 @media(max-width:650px){.internal-page{padding:24px 16px}.internal-links{padding:0 10px;gap:13px}.internal-links a{font-size:8px}}
 
 /* Mobile device and responsive UI enhancements */
@@ -379,6 +379,10 @@ label[for="cloak-title"]{margin-top:16px}
     display: none;
   }
 
+  .settings-backdrop {
+    bottom: 0;
+  }
+
   .settings-dialog {
     padding: 0 max(14px, env(safe-area-inset-left));
   }
@@ -652,3 +656,5 @@ html.fullscreen-mode .toast{z-index:10001}
 .panic-key-row .settings-input{flex:1}
 .panic-key-row .settings-add{margin-top:0;flex:none}
 @media(max-width:650px){.find-bar input{width:120px}}
+/* Keep the sticky Save bar flush with the bottom so scrolled fields never show beneath it. */
+#settings-form{padding-bottom:0!important}
