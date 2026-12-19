@@ -85,6 +85,23 @@ app.get("/api/plugins", async (req, res) => {
   }
 });
 app.use("/plugins", express.static(pluginsPath, { dotfiles: "deny", index: false }));
+
+// Search completions for the search-suggestions plugin. The server asks
+// DuckDuckGo because its suggestion service does not allow cross-origin reads.
+// POST keeps what people type out of reverse-proxy access logs.
+app.post("/api/suggest", express.json({ limit: "2kb" }), async (req, res) => {
+  res.setHeader("Cache-Control", "no-store");
+  const query = typeof req.body?.q === "string" ? req.body.q.trimStart() : "";
+  if (!query || query.length > 200) return res.json({ suggestions: [] });
+  try {
+    const response = await fetch(`https://duckduckgo.com/ac/?type=list&q=${encodeURIComponent(query)}`, { signal: AbortSignal.timeout(3000) });
+    if (!response.ok) throw new Error(`Suggestion service returned ${response.status}`);
+    const list = (await response.json())?.[1];
+    res.json({ suggestions: Array.isArray(list) ? list.filter(item => typeof item === "string").slice(0, 8) : [] });
+  } catch {
+    res.json({ suggestions: [] });
+  }
+});
 app.use(express.static("public"));
 
 // Unmatched routes: serve the styled 404 page to browsers and a plain 404 to

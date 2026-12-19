@@ -83,6 +83,8 @@ Plugin stores are trusted Git repositories installed beside the checkout in `Nig
 
 Each indexed store has a root `plugin.json` listing direct child plugin folders. Each plugin folder contains its own `plugin.json` and assets. Plugins run in the NightShift page with its browser permissions, so install only stores you trust.
 
+The server also offers `POST /api/suggest` (`{"q": "…"}` returns `{"suggestions": […]}`) for the official Search Suggestions plugin. It forwards the text to DuckDuckGo directly from the server, not through the browser transport or Tor. NightShift itself never calls it, so nothing is sent unless a plugin that uses it is enabled.
+
 ## Develop from source
 
 Use these instructions only if you want to work on NightShift. Production users should install from [NightShift-proxy](https://github.com/NightShift-Network/NightShift-proxy).
