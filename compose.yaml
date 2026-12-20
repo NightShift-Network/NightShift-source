@@ -15,6 +15,8 @@ services:
       # via setup.sh --password / --no-password.
       AUTH_PASSWORD_HASH: "${NIGHTSHIFT_AUTH_HASH:-}"
       AUTH_SESSION_SECRET: "${NIGHTSHIFT_AUTH_SECRET:-}"
+      # "on" shows signed-out visitors a fake blocked page (setup.sh --blocked-page).
+      AUTH_BLOCKED_PAGE: "${NIGHTSHIFT_BLOCKED_PAGE:-off}"
     extra_hosts:
       # Lets a custom TOR_SOCKS point at a Tor daemon running on the host.
       - "host.docker.internal:host-gateway"

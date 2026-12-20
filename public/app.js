@@ -1927,7 +1927,7 @@
       return;
     }
     // Navigate this frame (works inside about:blank/blob cloaks too).
-    location.assign("/login");
+    location.assign("/");
   });
   const importSettingsFile = document.querySelector("#import-settings-file");
   document.querySelector("#import-settings").addEventListener("click", () => importSettingsFile.click());

@@ -1,4 +1,5 @@
 import crypto from "node:crypto";
+import { fileURLToPath } from "node:url";
 
 // Optional password gate. Disabled unless AUTH_PASSWORD_HASH (preferred) or
 // AUTH_PASSWORD (handy for local `npm start`) is set. Sessions are a signed,
@@ -10,6 +11,9 @@ const MAX_FAILURES = 5;
 const LOCKOUT_MS = 15 * 60 * 1000;
 const PUBLIC_PREFIXES = ["/fonts/", "/images/"];
 const PUBLIC_FILES = new Set(["/fonts.css"]);
+
+// Shown to signed-out visitors in place of whatever page they asked for.
+const DECOY_PAGE = fileURLToPath(new URL("./public/blocked.html", import.meta.url));
 
 const scryptParams = { N: 16384, r: 8, p: 1 };
 
@@ -92,6 +96,7 @@ export function createAuth(env = process.env) {
   if (!passwordHash && plaintext) passwordHash = hashPassword(plaintext);
   if (!passwordHash) return { enabled: false };
 
+  const showDecoy = /^(on|1|true|yes)$/i.test((env.AUTH_BLOCKED_PAGE || "").trim());
   const secret = env.AUTH_SESSION_SECRET || crypto.randomBytes(32).toString("hex");
   const sign = value => crypto.createHmac("sha256", secret).update(value).digest("hex");
   const failures = new Map(); // ip -> { count, until }
@@ -167,7 +172,7 @@ export function createAuth(env = process.env) {
     }
     if (pathname === "/logout" && req.method === "POST") {
       res.set({ "Set-Cookie": cookie(req, "", 0), "Cache-Control": "no-store" });
-      return res.redirect(303, "/login");
+      return res.redirect(303, "/");
     }
     if (pathname === "/api/auth" && req.method === "GET") {
       res.set("Cache-Control", "no-store");
@@ -177,7 +182,9 @@ export function createAuth(env = process.env) {
     const dest = req.headers["sec-fetch-dest"];
     const navigation = dest ? dest === "document" || dest === "iframe" : /text\/html/.test(req.headers.accept || "");
     if (req.method === "GET" && navigation) {
-      return res.redirect(`/login?next=${encodeURIComponent(safeNext(req.originalUrl))}`);
+      if (!showDecoy) return res.redirect(`/login?next=${encodeURIComponent(safeNext(req.originalUrl))}`);
+      // Served in place (no redirect) so the address stays put; the page links to /login.
+      return res.status(403).sendFile(DECOY_PAGE, { cacheControl: false, etag: false, lastModified: false, headers: { "Cache-Control": "no-store" } });
     }
     res.status(401).set("Cache-Control", "no-store").json({ error: "Authentication required" });
   };

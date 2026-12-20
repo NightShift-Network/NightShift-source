@@ -23,6 +23,7 @@ TOR_CHOICE=""
 TOR_SOCKS_ARG=""
 AUTH_CHOICE=""
 AUTH_PASSWORD_FILE=""
+BLOCKED_CHOICE=""
 
 add_domains() {
   local input="$1"
@@ -109,6 +110,10 @@ read_saved_auth_secret() {
   [[ -f $ENV_FILE ]] && sed -n 's/^NIGHTSHIFT_AUTH_SECRET=//p' "$ENV_FILE" | tail -n 1
 }
 
+read_saved_blocked_page() {
+  [[ -f $ENV_FILE ]] && sed -n 's/^NIGHTSHIFT_BLOCKED_PAGE=//p' "$ENV_FILE" | tail -n 1
+}
+
 # Prints a scrypt hash (scrypt.<salt>.<hash>, compatible with auth.js) for the
 # password on stdin. The password never appears in a process argument list.
 hash_password() {
@@ -130,6 +135,9 @@ print("scrypt."+salt.hex()+"."+hashlib.scrypt(pw,salt=salt,n=16384,r=8,p=1,dklen
 resolve_auth() {
   AUTH_HASH=""
   AUTH_SECRET=""
+  # Independent of the password choice, so changing one keeps the other.
+  BLOCKED_PAGE="${BLOCKED_CHOICE:-$(read_saved_blocked_page || true)}"
+  [[ $BLOCKED_PAGE == on ]] || BLOCKED_PAGE="off"
   case "$AUTH_CHOICE" in
     off) return 0 ;;
     password)
@@ -168,11 +176,12 @@ write_auth_env() {
   local tmp
   tmp="$(mktemp)"
   if [[ -f $ENV_FILE ]]; then
-    awk '!/^(NIGHTSHIFT_AUTH_HASH|NIGHTSHIFT_AUTH_SECRET)=/' "$ENV_FILE" > "$tmp"
+    awk '!/^(NIGHTSHIFT_AUTH_HASH|NIGHTSHIFT_AUTH_SECRET|NIGHTSHIFT_BLOCKED_PAGE)=/' "$ENV_FILE" > "$tmp"
   fi
   if [[ -n $AUTH_HASH && -n $AUTH_SECRET ]]; then
     printf 'NIGHTSHIFT_AUTH_HASH=%s\nNIGHTSHIFT_AUTH_SECRET=%s\n' "$AUTH_HASH" "$AUTH_SECRET" >> "$tmp"
   fi
+  printf 'NIGHTSHIFT_BLOCKED_PAGE=%s\n' "$BLOCKED_PAGE" >> "$tmp"
   install -m 600 "$tmp" "$ENV_FILE"
   rm -f "$tmp"
 }
@@ -243,6 +252,10 @@ Options:
   --no-password           Turn password protection off
   --set-password          Set/change the password on a running install (no other changes)
   --remove-password       Turn password protection off on a running install
+  --blocked-page          Show signed-out visitors a fake "page is blocked" screen (needs a password)
+  --no-blocked-page       Send signed-out visitors straight to the sign-in page (default)
+  --enable-blocked-page   Turn the blocked screen on for a running install (no other changes)
+  --disable-blocked-page  Turn the blocked screen off for a running install
   --start                 Start the container
   --stop                  Stop the container
   --restart               Restart the container
@@ -332,6 +345,10 @@ while (($#)); do
     --no-password) AUTH_CHOICE="off"; shift ;;
     --set-password) AUTH_CHOICE="password"; MODE="auth"; shift ;;
     --remove-password) AUTH_CHOICE="off"; MODE="auth"; shift ;;
+    --blocked-page) BLOCKED_CHOICE="on"; shift ;;
+    --no-blocked-page) BLOCKED_CHOICE="off"; shift ;;
+    --enable-blocked-page) BLOCKED_CHOICE="on"; MODE="auth"; shift ;;
+    --disable-blocked-page) BLOCKED_CHOICE="off"; MODE="auth"; shift ;;
     --tor-status|--tor-check) MODE="tor_status"; shift ;;
     --help|-h) usage; exit 0 ;;
     *) echo "Unknown option: $1" >&2; usage >&2; exit 2 ;;
@@ -760,6 +777,16 @@ interactive_setup() {
     echo ""
   fi
 
+  # Only worth asking when a password will be on after this run.
+  if [[ -z $BLOCKED_CHOICE && $INTERACTIVE == yes && $AUTH_CHOICE != off ]] &&
+    [[ $AUTH_CHOICE == password || -n "$(read_saved_auth_hash || true)" ]]; then
+    local want_blocked="" blocked_now="off"
+    [[ "$(read_saved_blocked_page || true)" == on ]] && blocked_now="on"
+    read -r -p "Show signed-out visitors a fake \"page is blocked\" screen? Currently $blocked_now. [y/n, Enter keeps]: " want_blocked </dev/tty || exit 1
+    case "$want_blocked" in y|Y|yes) BLOCKED_CHOICE="on" ;; n|N|no) BLOCKED_CHOICE="off" ;; esac
+    echo ""
+  fi
+
   echo "--------------------------------------------------"
   echo "NightShift Setup Summary:"
   if [[ ${#DOMAINS[@]} -eq 1 ]]; then
@@ -775,6 +802,8 @@ interactive_setup() {
     off) echo "  Password:      disabled" ;;
     *) [[ -n "$(read_saved_auth_hash || true)" ]] && echo "  Password:      required (unchanged)" || echo "  Password:      not required" ;;
   esac
+  local blocked_summary="${BLOCKED_CHOICE:-$(read_saved_blocked_page || true)}"
+  echo "  Blocked page:  $([[ $blocked_summary == on ]] && echo on || echo off)"
   echo "--------------------------------------------------"
   if ! confirm "Proceed with setup?"; then
     echo "Setup cancelled."
@@ -973,10 +1002,17 @@ case "$MODE" in
     [[ -f $ENV_FILE ]] || { echo "NightShift is not set up yet; run setup first." >&2; exit 1; }
     write_auth_env
     "${COMPOSE[@]}" up -d --no-build "${TARGET_SERVICES[@]}"
-    if [[ -n $AUTH_HASH ]]; then
-      echo "Password protection is ON. Existing sessions were signed out."
-    else
-      echo "Password protection is OFF."
+    if [[ -n $AUTH_CHOICE ]]; then
+      if [[ -n $AUTH_HASH ]]; then
+        echo "Password protection is ON. Existing sessions were signed out."
+      else
+        echo "Password protection is OFF."
+      fi
+    fi
+    if [[ -n $BLOCKED_CHOICE ]]; then
+      echo "The blocked page is ${BLOCKED_PAGE^^}."
+      [[ $BLOCKED_PAGE == on && -z $AUTH_HASH ]] &&
+        echo "It only appears with a password: sudo ./setup.sh --set-password"
     fi
     exit 0
     ;;
