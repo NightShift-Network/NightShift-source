@@ -12,8 +12,18 @@ const LOCKOUT_MS = 15 * 60 * 1000;
 const PUBLIC_PREFIXES = ["/fonts/", "/images/"];
 const PUBLIC_FILES = new Set(["/fonts.css"]);
 
-// Shown to signed-out visitors in place of whatever page they asked for.
-const DECOY_PAGE = fileURLToPath(new URL("./public/blocked.html", import.meta.url));
+// Shown to signed-out visitors in place of whatever page they asked for, styled
+// after their browser. Order matters: Edge's user agent also names Chrome and
+// Safari, and Chrome's also names Safari.
+const decoy = file => fileURLToPath(new URL(`./public/${file}`, import.meta.url));
+const DECOY_PAGES = [
+  [/Edg(e|A|iOS)?\//, decoy("blocked-edge.html")],
+  [/(Firefox|FxiOS)\//, decoy("blocked-firefox.html")],
+  [/(Chrome|Chromium|CriOS)\//, decoy("blocked.html")],
+  [/Version\/[\d.]+.*Safari\//, decoy("blocked-safari.html")],
+];
+const DEFAULT_DECOY = decoy("blocked.html");
+const decoyFor = userAgent => DECOY_PAGES.find(([pattern]) => pattern.test(userAgent || ""))?.[1] || DEFAULT_DECOY;
 
 const scryptParams = { N: 16384, r: 8, p: 1 };
 
@@ -184,7 +194,7 @@ export function createAuth(env = process.env) {
     if (req.method === "GET" && navigation) {
       if (!showDecoy) return res.redirect(`/login?next=${encodeURIComponent(safeNext(req.originalUrl))}`);
       // Served in place (no redirect) so the address stays put; the page links to /login.
-      return res.status(403).sendFile(DECOY_PAGE, { cacheControl: false, etag: false, lastModified: false, headers: { "Cache-Control": "no-store" } });
+      return res.status(403).sendFile(decoyFor(req.headers["user-agent"]), { cacheControl: false, etag: false, lastModified: false, headers: { "Cache-Control": "no-store" } });
     }
     res.status(401).set("Cache-Control", "no-store").json({ error: "Authentication required" });
   };

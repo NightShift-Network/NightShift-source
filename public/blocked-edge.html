@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width,initial-scale=1">
+	<title>Blocked</title>
+	<style>
+		:root { color-scheme: light dark; }
+		* { box-sizing: border-box; }
+		body { margin: 0; min-height: 100vh; font-size: 15px; line-height: 1.55; }
+		main { max-width: 640px; margin: 0 auto; }
+		h1 { line-height: 1.25; }
+		#door { display: block; user-select: none; -webkit-tap-highlight-color: transparent; }
+		body { background: #fff; color: #1b1b1b; font-family: "Segoe UI", system-ui, sans-serif; }
+		main { padding: 14vh 32px 0; }
+		#door { color: #767676; margin-bottom: 28px; }
+		h1 { margin: 0 0 16px; font-size: 26px; font-weight: 600; }
+		p { margin: 0 0 8px; }
+		.code { margin-top: 24px; color: #767676; font-size: 12px; }
+		@media (prefers-color-scheme: dark) { body { background: #2b2b2b; color: #e4e4e4; } #door, .code { color: #9e9e9e; } }
+	</style>
+</head>
+
+<body>
+	<main>
+		<svg id="door" aria-hidden="true" width="56" height="56" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><path d="M10 4h20l10 10v30H10zM30 4v10h10M19 25l10 10M29 25 19 35"/></svg>
+		<h1>This page has been blocked by your organization</h1>
+		<p>Contact your IT administrator for more information.</p>
+		<p class="code">ERR_BLOCKED_BY_ADMINISTRATOR</p>
+	</main>
+
+	<script>
+		document.getElementById("door").addEventListener("click", function () {
+			location.assign("/login?next=" + encodeURIComponent(location.pathname + location.search));
+		});
+	</script>
+</body>
+
+</html>

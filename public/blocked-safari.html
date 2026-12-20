@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width,initial-scale=1">
+	<title>Blocked</title>
+	<style>
+		:root { color-scheme: light dark; }
+		* { box-sizing: border-box; }
+		body { margin: 0; min-height: 100vh; font-size: 15px; line-height: 1.55; }
+		main { max-width: 640px; margin: 0 auto; }
+		h1 { line-height: 1.25; }
+		#door { display: block; user-select: none; -webkit-tap-highlight-color: transparent; }
+		body { background: #fff; color: #6e6e73; font-family: -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif; text-align: center; }
+		main { max-width: 480px; padding: 26vh 24px 0; }
+		#door { margin: 0 auto 18px; color: #a1a1a6; }
+		h1 { margin: 0 0 12px; font-size: 22px; font-weight: 600; }
+		p { margin: 0; font-size: 13px; }
+		@media (prefers-color-scheme: dark) { body { background: #1e1e1e; color: #98989d; } }
+	</style>
+</head>
+
+<body>
+	<main>
+		<svg id="door" aria-hidden="true" width="56" height="56" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="24" cy="24" r="19"/><path d="M24 14v13M24 34v.1"/></svg>
+		<h1>Safari Can’t Open the Page</h1>
+		<p>This page is blocked by your organization’s restrictions.</p>
+	</main>
+
+	<script>
+		document.getElementById("door").addEventListener("click", function () {
+			location.assign("/login?next=" + encodeURIComponent(location.pathname + location.search));
+		});
+	</script>
+</body>
+
+</html>

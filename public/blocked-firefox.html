@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width,initial-scale=1">
+	<title>Blocked</title>
+	<style>
+		:root { color-scheme: light dark; }
+		* { box-sizing: border-box; }
+		body { margin: 0; min-height: 100vh; font-size: 15px; line-height: 1.55; }
+		main { max-width: 640px; margin: 0 auto; }
+		h1 { line-height: 1.25; }
+		#door { display: block; user-select: none; -webkit-tap-highlight-color: transparent; }
+		body { background: #f9f9fb; color: #15141a; font-family: system-ui, sans-serif; }
+		main { padding: 20vh 32px 0; display: flex; gap: 24px; align-items: flex-start; }
+		#door { flex: none; color: #5b5b66; }
+		h1 { margin: 0 0 16px; font-size: 26px; font-weight: 300; }
+		p { margin: 0; }
+		@media (prefers-color-scheme: dark) { body { background: #2b2a33; color: #fbfbfe; } #door { color: #bfbfc9; } }
+	</style>
+</head>
+
+<body>
+	<main>
+		<svg id="door" aria-hidden="true" width="48" height="48" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="24" cy="24" r="19"/><path d="m11 11 26 26"/></svg>
+		<div>
+			<h1>Blocked Page</h1>
+			<p>Your organization has blocked access to this page or website.</p>
+		</div>
+	</main>
+
+	<script>
+		document.getElementById("door").addEventListener("click", function () {
+			location.assign("/login?next=" + encodeURIComponent(location.pathname + location.search));
+		});
+	</script>
+</body>
+
+</html>
