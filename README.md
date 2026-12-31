@@ -9,6 +9,10 @@ NightShift uses [Scramjet](https://github.com/MercuryWorkshop/scramjet) for brow
 
 The two repositories serve different purposes: the source stays readable for development, while the publisher minifies HTML and CSS and obfuscates frontend JavaScript for the production distribution. These transformations make the deployed files less directly readable to web filters that may try and block the proxy while keeping the source code open.
 
+## Host the Static Edition
+
+[NightShift-static](https://github.com/NightShift-Network/NightShift-static) runs entirely in the browser, so it works on GitHub Pages, Vercel, and Render static sites. It connects to any Wisp server. [ez2wisp](https://github.com/NightShift-Network/ez2wisp) runs one on a PC, laptop, or VPS with one command. Search suggestions and password protection need the server version.
+
 ## Deploy on a VPS
 
 The supported VPS installer is `setup.sh`. It targets Debian and Ubuntu and configures Docker, Nginx, HTTPS, and certificate renewal.
@@ -137,7 +141,7 @@ NightShift is developed with the help of AI coding assistants, mainly Anthropic'
 
 Make changes in this readable source repository. The publisher generates the distribution by obfuscating frontend JavaScript and minifying HTML and CSS. Do not edit generated files by hand.
 
-Publishing is automatic: every push to `main` runs the **Publish proxy** GitHub Actions workflow (`.github/workflows/publish-proxy.yml`), which builds the distribution and pushes it to `NightShift-proxy`. The workflow reads a `PROXY_REPO_TOKEN` repository secret (Settings → Secrets and variables → Actions) holding a fine-grained token with Contents read/write access to `NightShift-proxy`. It can also be started by hand from the Actions tab with **Run workflow**.
+Publishing is automatic: every push to `main` runs the **Publish proxy and static** GitHub Actions workflow (`.github/workflows/publish-proxy.yml`), which builds both distributions and pushes them to `NightShift-proxy` and `NightShift-static`. The workflow reads a `PROXY_REPO_TOKEN` repository secret (Settings → Secrets and variables → Actions) holding a fine-grained token with Contents read/write access to both repositories. It can also be started by hand from the Actions tab with **Run workflow**.
 
 ```sh
 git add -A
@@ -155,6 +159,9 @@ To build locally without publishing:
 
 ```sh
 npm run build:proxy -- /path/to/output
+npm run build:static -- /path/to/output --plugins /path/to/official-plugins
 ```
+
+Both builds need the transformation tools: `npm install --no-save --package-lock=false clean-css@5 html-minifier-terser@7 javascript-obfuscator@4`. Run the tests with `npm test`; the static build tests need those tools too.
 
 The generated `SOURCE_COMMIT.txt` records the source revision used for the build.

@@ -1,4 +1,4 @@
-name: Publish proxy
+name: Publish proxy and static
 
 on:
   push:
@@ -16,6 +16,11 @@ jobs:
   publish:
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    strategy:
+      # One failed target must not stop the other from publishing.
+      fail-fast: false
+      matrix:
+        target: [proxy, static]
     steps:
       - name: Check out source
         uses: actions/checkout@v4
@@ -34,7 +39,7 @@ jobs:
       - name: Install frontend transformation tools
         run: npm install --no-save --package-lock=false clean-css@5 html-minifier-terser@7 javascript-obfuscator@4
 
-      - name: Publish NightShift-proxy
+      - name: Publish NightShift-${{ matrix.target }}
         env:
           PROXY_REPO_TOKEN: ${{ secrets.PROXY_REPO_TOKEN }}
         run: |
@@ -42,4 +47,4 @@ jobs:
             echo "::error::Add the PROXY_REPO_TOKEN repository secret (Settings > Secrets and variables > Actions)."
             exit 1
           fi
-          npm run publish:proxy
+          npm run publish:${{ matrix.target }}

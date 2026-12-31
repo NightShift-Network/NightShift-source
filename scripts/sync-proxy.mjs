@@ -16,6 +16,13 @@ function readTokenFromEnvFile() {
   return tokenLine?.slice(tokenLine.indexOf("=") + 1).trim().replace(/^(['"])(.*)\1$/, "$2") || "";
 }
 
+const TARGETS = {
+  proxy: { repository: "NightShift-proxy", build: directory => ["scripts/publish-proxy.mjs", directory] },
+  static: { repository: "NightShift-static", build: directory => ["scripts/build-static.mjs", directory, "--plugins", pluginsPath] },
+};
+const target = TARGETS[process.argv[2] || "proxy"];
+if (!target) throw new Error(`Unknown target ${process.argv[2]}. Use one of: ${Object.keys(TARGETS).join(", ")}.`);
+
 const token = process.env.PROXY_REPO_TOKEN?.trim() || readTokenFromEnvFile();
 
 if (!token) {
@@ -24,7 +31,8 @@ if (!token) {
 
 const temporaryDir = mkdtempSync(path.join(os.tmpdir(), "nightshift-proxy-publish-"));
 const askpassPath = path.join(temporaryDir, "git-askpass.sh");
-const proxyPath = path.join(temporaryDir, "proxy-repo");
+const repositoryPath = path.join(temporaryDir, "repository");
+const pluginsPath = path.join(temporaryDir, "official-plugins");
 const gitEnv = {
   ...process.env,
   GIT_ASKPASS: askpassPath,
@@ -42,23 +50,26 @@ function run(command, args, cwd, env = process.env) {
 }
 
 try {
-  run("git", ["clone", "https://github.com/NightShift-Network/NightShift-proxy.git", proxyPath], sourceRoot, gitEnv);
-  run(process.execPath, [path.join(sourceRoot, "scripts/publish-proxy.mjs"), proxyPath], sourceRoot);
-  run("git", ["checkout", "-B", "main"], proxyPath);
-  run("git", ["config", "user.name", "NightShift Publisher"], proxyPath);
-  run("git", ["config", "user.email", "nightshift-publisher@users.noreply.github.com"], proxyPath);
-  run("git", ["add", "-A"], proxyPath);
+  run("git", ["clone", `https://github.com/NightShift-Network/${target.repository}.git`, repositoryPath], sourceRoot, gitEnv);
+  if (target === TARGETS.static) {
+    run("git", ["clone", "--depth", "1", "https://github.com/NightShift-Network/official-plugins.git", pluginsPath], sourceRoot);
+  }
+  run(process.execPath, target.build(repositoryPath), sourceRoot);
+  run("git", ["checkout", "-B", "main"], repositoryPath);
+  run("git", ["config", "user.name", "NightShift Publisher"], repositoryPath);
+  run("git", ["config", "user.email", "nightshift-publisher@users.noreply.github.com"], repositoryPath);
+  run("git", ["add", "-A"], repositoryPath);
 
-  const stagedChanges = spawnSync("git", ["diff", "--cached", "--quiet"], { cwd: proxyPath, stdio: "ignore" });
+  const stagedChanges = spawnSync("git", ["diff", "--cached", "--quiet"], { cwd: repositoryPath, stdio: "ignore" });
   if (stagedChanges.status === 0) {
-    console.log("NightShift-proxy already matches this source commit.");
+    console.log(`${target.repository} already matches this source commit.`);
   } else if (stagedChanges.status === 1) {
     const sourceCommit = spawnSync("git", ["rev-parse", "--short", "HEAD"], { cwd: sourceRoot, encoding: "utf8" });
     if (sourceCommit.status !== 0) throw new Error("Could not read the source commit.");
-    run("git", ["commit", "-m", `Publish source ${sourceCommit.stdout.trim()}`], proxyPath);
-    run("git", ["push", "--set-upstream", "origin", "main"], proxyPath, gitEnv);
+    run("git", ["commit", "-m", `Publish source ${sourceCommit.stdout.trim()}`], repositoryPath);
+    run("git", ["push", "--set-upstream", "origin", "main"], repositoryPath, gitEnv);
   } else {
-    throw new Error("Could not inspect staged proxy changes.");
+    throw new Error(`Could not inspect staged ${target.repository} changes.`);
   }
 } finally {
   rmSync(temporaryDir, { recursive: true, force: true });

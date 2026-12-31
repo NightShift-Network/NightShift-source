@@ -67,7 +67,11 @@
       await wisp.test(url);
       checkedAt = Date.now();
       if (!dialog.open) return; // cancelled while testing
-      if (mode === "lost") return dialog.close();
+      if (mode === "lost") {
+        dialog.close();
+        document.querySelector("#reload").click(); // open the waiting page again
+        return;
+      }
       const replaced = wisp.current();
       wisp.save(url);
       dialog.close();

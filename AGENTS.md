@@ -9,7 +9,7 @@ NightShift is a Node.js/Express proxy. `server.js` serves the app, a styled 404 
 - `npm install` installs dependencies.
 - `npm start` runs NightShift on port 3000; set `PORT` to change it.
 - `npm run build:proxy -- /path/to/output` creates the minified and obfuscated distribution in a separate output directory.
-- Pushing to `main` publishes automatically: the `Publish proxy` workflow (`.github/workflows/publish-proxy.yml`) builds and pushes the distribution to `NightShift-Network/NightShift-proxy`.
+- Pushing to `main` publishes automatically: the `Publish proxy and static` workflow (`.github/workflows/publish-proxy.yml`) builds and pushes the distribution to `NightShift-Network/NightShift-proxy`.
 - `npm run publish:proxy` builds and pushes the distribution from the local machine.
 - `./publish.sh` checks for a clean `main` on `NightShift-source` and pushes it, leaving the publish to the workflow; `./publish.sh --local` also installs dependencies and runs the full proxy publish locally.
 - `POST /api/suggest` in `server.js` proxies DuckDuckGo search completions for the store's `search-suggestions` plugin. It sits behind the password gate, returns an empty list on any failure, and uses POST so typed text stays out of reverse-proxy access logs. Keep it from logging queries.
@@ -18,7 +18,7 @@ NightShift is a Node.js/Express proxy. `server.js` serves the app, a styled 404 
 - `setup.sh --password` (or `--password-file FILE`) enables the optional password gate, `--no-password` disables it, and `--set-password`/`--remove-password` change it on a running install without other changes. See the Optional Password Protection section.
 - `setup.sh --tor` enables onion-only routing with a bundled Tor sidecar; `setup.sh --tor-socks HOST:PORT` uses an existing Tor SOCKS proxy; `setup.sh --no-tor` disables it. `setup.sh --tor-status` reports onion-routing health (routing on/off, sidecar running, Tor bootstrap %, app→proxy reachability) and the command to fix any problem. See the Tor and Onion Support section.
 
-No lint or automated test scripts are configured. The publish workflow and `publish.sh --local` install the frontend transformation tools before publishing.
+Run `npm test` for the automated tests in `tests/`; the static build tests need the frontend transformation tools (`npm install --no-save --package-lock=false clean-css@5 html-minifier-terser@7 javascript-obfuscator@4`). No lint is configured. The publish workflow and `publish.sh --local` install the frontend transformation tools before publishing.
 
 ## Style and Testing
 
@@ -46,11 +46,22 @@ Keep secrets and host-specific settings out of source control; use environment v
 
 `NightShift-source` is the canonical, readable source repository. `NightShift-proxy` receives generated files; JavaScript in `public/` is obfuscated, HTML and CSS are minified, and `SOURCE_COMMIT.txt` records the source revision. Publish only from the source checkout. Commit source changes before publishing so the generated files and recorded revision match committed source.
 
+### Static Edition
+
+`npm run build:static -- <output> --plugins <official-plugins folder>` generates `NightShift-static`: the transformed `public/` files, the runtime files the pages load, the official plugins, and the files in `static/`. The build adds `/config.js`, which sets `window.NIGHTSHIFT_STATIC`; that switches static mode on. Without it, `public/wisp-config.js` always returns this server's `/wisp/`, so never add a `config.js` to `public/`.
+
+- `public/wisp-config.js` picks the Wisp server (saved in this browser, then the preset in `config.js`), tests it, and reads `#wisp=` connect links. It must load before Umami so analytics never records a key. Get Wisp addresses only from `NightShiftWisp.current()`.
+- `public/wisp-connect.js` holds the connect window and the Settings section. A connect link must never be used until the person confirms it.
+- Elements marked `data-static-only hidden` show only in the static edition, such as the "Static Edition" label.
+- Plugins come from `NightShiftWisp.pluginsUrl`. The static list is `/plugins/index.json`, because Vercel treats a root `api/` folder as server code. `search-suggestions` is left out because it needs `/api/suggest`.
+- The site must be at the top of its domain. The build adds an inline message for GitHub Pages subfolders.
+- Auto-cloaking waits until a server is connected, because opening a cloaked tab would lose a connect link.
+
 ### Publish workflow
 
-Publishing runs in GitHub Actions. Every push to `main` on `NightShift-source` triggers `.github/workflows/publish-proxy.yml`, which checks out the pushed commit, runs `npm ci`, installs the frontend transformation tools, and runs `npm run publish:proxy`. That clones `NightShift-proxy` temporarily, regenerates the distribution, commits it as `Publish source <commit>`, and pushes proxy `main`. Runs are serialized (`concurrency: publish-proxy`), so quick successive pushes publish in order. The workflow can also be started from the Actions tab with **Run workflow**. Because every push to `main` publishes, push to `main` only what is ready to be public; do in-progress work on other branches.
+Publishing runs in GitHub Actions. Every push to `main` on `NightShift-source` triggers `.github/workflows/publish-proxy.yml`, which checks out the pushed commit, runs `npm ci`, installs the frontend transformation tools, and runs `npm run publish:proxy` and `npm run publish:static` as separate jobs, so one can fail without stopping the other. Each clones its target repository temporarily, regenerates the distribution, commits it as `Publish source <commit>`, and pushes `main`. The static job also clones `official-plugins`. Runs are serialized (`concurrency: publish-proxy`), so quick successive pushes publish in order. The workflow can also be started from the Actions tab with **Run workflow**. Because every push to `main` publishes, push to `main` only what is ready to be public; do in-progress work on other branches.
 
-1. One-time setup: create a fine-grained GitHub token with Contents read/write access to `NightShift-proxy` and save it as the `PROXY_REPO_TOKEN` repository secret (Settings → Secrets and variables → Actions). Never paste the token into commands, chat, or tracked files.
+1. One-time setup: create a fine-grained GitHub token with Contents read/write access to `NightShift-proxy` and `NightShift-static` and save it as the `PROXY_REPO_TOKEN` repository secret (Settings → Secrets and variables → Actions). Never paste the token into commands, chat, or tracked files.
 2. Commit the intended source changes on `main` and push:
 
 ```sh
@@ -60,7 +71,7 @@ git push origin main
 ```
 
    `./publish.sh` does the same push after checking that `origin` points to `NightShift-source`, the branch is `main`, and the worktree is clean.
-3. Open the Actions tab and confirm the `Publish proxy` run succeeded. In `NightShift-proxy`, check the generated README and `SOURCE_COMMIT.txt`; the recorded source commit should match `git rev-parse HEAD` in the source checkout.
+3. Open the Actions tab and confirm the `Publish proxy and static` run succeeded. In `NightShift-proxy`, check the generated README and `SOURCE_COMMIT.txt`; the recorded source commit should match `git rev-parse HEAD` in the source checkout.
 
 If the workflow fails with a missing-secret error, add `PROXY_REPO_TOKEN` as described above. If the proxy push fails with an authentication error, the token has probably expired or lost access: create a new one and replace the secret, then re-run the workflow from the Actions tab. If dependency installation fails, fix the cause, push again or re-run the job. The workflow's proxy checkout lives in the runner's temporary directory, so each run starts with a fresh clone; if `NightShift-proxy` already matches the commit, the run succeeds without pushing.
 
