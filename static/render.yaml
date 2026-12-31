@@ -1,0 +1,10 @@
+services:
+  - type: web
+    runtime: static
+    name: nightshift
+    buildCommand: ""
+    staticPublishPath: .
+    headers:
+      - path: /*
+        name: Cross-Origin-Opener-Policy
+        value: same-origin

@@ -1,13 +1,9 @@
 import { execFileSync } from "node:child_process";
-import { createRequire } from "node:module";
 import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { minify } from "html-minifier-terser";
-import JavaScriptObfuscator from "javascript-obfuscator";
+import { transformFile } from "./transform.mjs";
 
-const require = createRequire(import.meta.url);
-const CleanCSS = require("clean-css");
 const sourceRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const outputDir = path.resolve(process.argv[2] || path.join(sourceRoot, "dist/proxy"));
 
@@ -16,10 +12,11 @@ if (outputDir === sourceRoot || outputDir.startsWith(`${sourceRoot}${path.sep}`)
   throw new Error("Choose a separate output directory or the proxy repository checkout.");
 }
 
+const SOURCE_ONLY = /^(AGENTS\.md|CLAUDE\.md|scripts\/(publish-proxy|build-static|transform)\.mjs|(\.github|docs|static|tests)\/.*)$/;
 const trackedFiles = execFileSync("git", ["ls-files", "-z"], { cwd: sourceRoot, encoding: "utf8" })
   .split("\0")
   .filter(Boolean)
-  .filter(file => file !== "AGENTS.md" && file !== "CLAUDE.md" && file !== "scripts/publish-proxy.mjs" && !file.startsWith(".github/"));
+  .filter(file => !SOURCE_ONLY.test(file));
 const desiredFiles = new Set([...trackedFiles, "README.md", "SOURCE_COMMIT.txt"]);
 mkdirSync(outputDir, { recursive: true });
 let existingFiles = [];
@@ -34,53 +31,13 @@ for (const file of existingFiles) {
   rmSync(path.join(outputDir, file), { force: true });
 }
 
-const obfuscate = code => {
-  const output = JavaScriptObfuscator.obfuscate(code, {
-    compact: true,
-    controlFlowFlattening: true,
-    controlFlowFlatteningThreshold: 0.75,
-    deadCodeInjection: true,
-    deadCodeInjectionThreshold: 0.25,
-    identifierNamesGenerator: "hexadecimal",
-    numbersToExpressions: true,
-    renameGlobals: false,
-    stringArray: true,
-    stringArrayCallsTransform: true,
-    stringArrayCallsTransformThreshold: 1,
-    stringArrayEncoding: ["base64"],
-    stringArrayRotate: true,
-    stringArrayShuffle: true,
-    stringArrayThreshold: 1,
-  }).getObfuscatedCode();
-
-  // The obfuscator does not have to emit hexadecimal identifiers for every
-  // valid input (for example, scripts containing only literals or operators).
-  // Treat an unchanged non-empty result as a failure, but do not infer failure
-  // from the shape of the generated identifiers.
-  if (code.trim() && output === code) {
-    throw new Error("JavaScript obfuscation did not run; refusing to publish readable frontend code.");
-  }
-
-  return output;
-};
-
 for (const file of trackedFiles) {
   const sourcePath = path.join(sourceRoot, file);
   const outputPath = path.join(outputDir, file);
   mkdirSync(path.dirname(outputPath), { recursive: true });
 
-  if (file.startsWith("public/") && file.endsWith(".js")) {
-    writeFileSync(outputPath, obfuscate(readFileSync(sourcePath, "utf8")));
-  } else if (file.startsWith("public/") && file.endsWith(".css")) {
-    writeFileSync(outputPath, new CleanCSS().minify(readFileSync(sourcePath, "utf8")).styles);
-  } else if (file.startsWith("public/") && file.endsWith(".html")) {
-    const html = await minify(readFileSync(sourcePath, "utf8"), {
-      collapseWhitespace: true,
-      minifyCSS: css => new CleanCSS().minify(css).styles,
-      minifyJS: obfuscate,
-      removeComments: true,
-    });
-    writeFileSync(outputPath, html);
+  if (/^public\/.*\.(js|css|html)$/.test(file)) {
+    writeFileSync(outputPath, await transformFile(file, readFileSync(sourcePath, "utf8")));
   } else {
     cpSync(sourcePath, outputPath);
   }

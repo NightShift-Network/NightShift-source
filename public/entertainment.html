@@ -9,6 +9,7 @@
   <link rel="icon" type="image/svg+xml" href="/images/nightshift.svg">
   <link rel="icon" href="/images/nightshift.ico" sizes="any">
   <link id="apple-touch-icon" rel="apple-touch-icon" href="/images/nightshift.png">
+  <script src="/wisp-config.js"></script>
   <link rel="stylesheet" href="/fonts.css">
   <style>
     :root { color-scheme: dark; --bg: #101110; --panel: #141614; --line: #2a2d29; --text: #e9ece6; --muted: #858a83; --lime: #b9f37c; --font: 'DM Sans', sans-serif; --mono: 'DM Mono', monospace; font-family: var(--font); background: var(--bg); color: var(--text); }
@@ -19,6 +20,8 @@
     .brand-mark { width: 25px; height: 25px; display: grid; place-items: center; border-radius: 8px; background: var(--lime); }
     .brand-mark svg { width: 16px; height: 16px; fill: #171a16; }
     .brand-dot { color: var(--lime); }
+    .edition { padding: 2px 7px; border: 1px solid #3a4137; border-radius: 20px; color: var(--lime); font: 500 9px var(--mono, monospace); letter-spacing: .04em; white-space: nowrap; }
+    .edition[hidden] { display: none; }
     .divider { width: 1px; height: 18px; background: var(--line); }
     .back { color: #a1a69e; text-decoration: none; font-size: 11px; transition: color .15s; }
     .back:hover { color: var(--lime); }
@@ -102,7 +105,7 @@
         const theme = allSettings[pluginId]?.theme;
         if (!["ocean", "violet", "ember"].includes(theme)) return;
         document.body.dataset.nightshiftTheme = theme;
-        fetch("/api/plugins", { cache: "no-store" })
+        fetch(window.NightShiftWisp.pluginsUrl, { cache: "no-store" })
           .then(response => response.ok ? response.json() : [])
           .then(plugins => {
             const plugin = plugins.find(item => item.id === pluginId);
@@ -118,7 +121,7 @@
     })();
   </script>
   <header class="topbar">
-    <a class="brand" href="/" aria-label="NightShift home"><span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M15.7 2.4a9.6 9.6 0 1 0 5.9 16.8A11.1 11.1 0 0 1 15.7 2.4Z"/></svg></span><span>nightshift<span class="brand-dot">.</span></span></a>
+    <a class="brand" href="/" aria-label="NightShift home"><span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M15.7 2.4a9.6 9.6 0 1 0 5.9 16.8A11.1 11.1 0 0 1 15.7 2.4Z"/></svg></span><span>nightshift<span class="brand-dot">.</span></span><span class="edition" data-static-only hidden>Static Edition</span></a>
     <span class="divider" aria-hidden="true"></span>
     <a class="back" href="/">← Back to Browser</a>
     <div class="session"><span class="session-dot" aria-hidden="true"></span><span>NIGHTSHIFT ENTERTAINMENT</span></div>
@@ -194,12 +197,17 @@
     }
 
     async function loadBrowserTransport(kind) {
+      if (!window.NightShiftWisp.current()) {
+        // The static edition has no server yet; the main page asks for one.
+        location.assign("/");
+        throw new Error("Connect a Wisp server first.");
+      }
       const path = kind === "epoxy" ? "/epoxy/index.js" : "/libcurl/index.js";
       await loadScript(path);
       if (kind === "epoxy") {
-        return new window.EpoxyTransport.default({ wisp: `${location.protocol === "https:" ? "wss:" : "ws:"}//${location.host}/wisp/` });
+        return new window.EpoxyTransport.default({ wisp: window.NightShiftWisp.current() });
       }
-      return new window.LibcurlTransport.LibcurlClient({ wisp: `${location.protocol === "https:" ? "wss:" : "ws:"}//${location.host}/wisp/` });
+      return new window.LibcurlTransport.LibcurlClient({ wisp: window.NightShiftWisp.current() });
     }
 
     async function getBrowserController() {

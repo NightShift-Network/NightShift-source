@@ -6,6 +6,7 @@
   "scripts": {
     "start": "node server.js",
     "test": "node --test tests/*.test.js",
+    "build:static": "node scripts/build-static.mjs",
     "build:proxy": "node scripts/publish-proxy.mjs",
     "publish:proxy": "node scripts/sync-proxy.mjs"
   },

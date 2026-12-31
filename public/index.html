@@ -10,6 +10,7 @@
   <link rel="icon" href="/images/nightshift.ico" sizes="any">
   <link id="apple-touch-icon" rel="apple-touch-icon" href="/images/nightshift.png">
   <link rel="stylesheet" href="/fonts.css">
+  <script src="/wisp-config.js"></script>
   <script defer src="https://umami.palmtree.technology/script.js" data-website-id="7505e3a6-2dac-4e12-b4b8-9b9c7d1c5eb4"></script>
   <link rel="stylesheet" href="/style.css">
 </head>
@@ -19,6 +20,7 @@
       <a class="brand" href="#home" aria-label="Nightshift home">
         <span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M15.7 2.4a9.6 9.6 0 1 0 5.9 16.8A11.1 11.1 0 0 1 15.7 2.4Z"/></svg></span>
         <span>nightshift<span class="brand-dot">.</span></span>
+        <span class="edition" data-static-only hidden>Static Edition</span>
       </a>
       <div class="top-meta"><span class="status-dot"></span><span class="top-meta-label">NIGHTSHIFT SESSION</span><span class="meta-divider"></span><span id="clock">--:--</span></div>
       <button class="icon-button settings-button" title="Settings" aria-label="Settings"><svg viewBox="0 0 24 24"><path d="M12 8.25a3.75 3.75 0 1 0 0 7.5 3.75 3.75 0 0 0 0-7.5Z"/><path d="m19.4 15 .05.05a1.6 1.6 0 0 1-2.26 2.26l-.05-.05a1.6 1.6 0 0 0-2.73 1.13v.16a1.6 1.6 0 0 1-3.2 0v-.08a1.6 1.6 0 0 0-2.73-1.13l-.05.05a1.6 1.6 0 1 1-2.26-2.26l.05-.05a1.6 1.6 0 0 0-1.13-2.73h-.16a1.6 1.6 0 0 1 0-3.2h.08a1.6 1.6 0 0 0 1.13-2.73l-.05-.05a1.6 1.6 0 1 1 2.26-2.26l.05.05a1.6 1.6 0 0 0 2.73-1.13v-.16a1.6 1.6 0 0 1 3.2 0v.08a1.6 1.6 0 0 0 2.73 1.13l.05-.05a1.6 1.6 0 1 1 2.26 2.26l-.05.05a1.6 1.6 0 0 0 1.13 2.73h.16a1.6 1.6 0 0 1 0 3.2h-.08A1.6 1.6 0 0 0 19.4 15Z"/></svg></button>
@@ -178,6 +180,14 @@
           <p class="settings-help">Opens Nightshift inside an about:blank or blob URL tab. Some browsers block these tabs. <a href="https://github.com/ndirmn3/Simple-aboutblank-blobhttps-datatext-cloakers" target="_blank" rel="noreferrer">About these cloaking methods</a></p>
           <button id="open-cloaked" class="settings-add cloak-launch" type="button">Open Nightshift</button>
         </section>
+        <section id="wisp-section" class="settings-section" hidden>
+          <h3>Wisp server</h3>
+          <p id="wisp-current" class="settings-help"></p>
+          <div class="backup-actions">
+            <button id="wisp-open" class="settings-add" type="button">Change server</button>
+            <button id="wisp-default" class="settings-add" type="button" hidden>Use site default</button>
+          </div>
+        </section>
         <section class="settings-section">
           <h3>Browser</h3>
         <div class="custom-search-row">
@@ -245,6 +255,7 @@
   <div id="toast" class="toast" role="status"></div>
   <script src="/scram/scramjet.js"></script>
   <script src="/controller/controller.api.js"></script>
+  <script src="/wisp-connect.js"></script>
   <script src="/app.js"></script>
 </body>
 </html>

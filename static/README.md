@@ -1,0 +1,53 @@
+# NightShift Static Edition
+
+NightShift that runs entirely in the browser. Host it free on GitHub Pages, Vercel or Render, and connect it to a Wisp server.
+
+There is nothing to build. This repository is the finished site, generated from [NightShift-source](https://github.com/NightShift-Network/NightShift-source).
+
+## 1. Put it online
+
+### GitHub Pages
+
+1. **Fork** this repository. Name your fork **`username.github.io`**, using your own GitHub username. Any other name puts the site in a subfolder, where it cannot work.
+2. In your fork, open **Settings > Pages**. Under **Branch**, choose `main` and `/ (root)`, then save.
+3. Wait a minute or two, then open `https://username.github.io`.
+
+A GitHub account has one `username.github.io` site. If you already use yours, connect a custom domain to a fork with any name, or use another host below.
+
+### Vercel
+
+Fork this repository, then import your fork in Vercel and deploy. Leave the build settings alone.
+
+### Render
+
+Fork this repository, then create a **Static Site** from your fork. Leave the build command empty and set the publish directory to `.`
+
+## 2. Connect a Wisp server
+
+The site asks for a Wisp server the first time you open it. Paste an address that starts with `wss://`.
+
+Don't have one? [ez2wisp](https://github.com/NightShift-Network/ez2wisp) runs one on your PC, laptop or VPS with one command, and gives you a link that connects this site for you.
+
+You can change servers later in **Settings > Wisp server**. The choice is saved in your browser.
+
+### Set one for everybody (optional)
+
+Edit `config.js` and put your address between the quotes:
+
+```js
+window.NIGHTSHIFT_STATIC = {
+  wisp: "wss://example.com/your-key/",
+};
+```
+
+**Anyone who opens the site can read this address, including its key**, and browse through your server.
+
+## Updating
+
+Open your fork on GitHub and choose **Sync fork**.
+
+## Different from the server version
+
+- Search suggestions and password protection are not included, because they need a server.
+- `.onion` sites work only if your Wisp server supports them.
+- The site includes NightShift's Umami analytics script. To remove it, delete the `umami` script tag from `index.html`.

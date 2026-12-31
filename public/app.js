@@ -198,7 +198,7 @@
 
   async function loadEnabledPlugins() {
     try {
-      const response = await fetch("/api/plugins", { cache: "no-store" });
+      const response = await fetch(window.NightShiftWisp.pluginsUrl, { cache: "no-store" });
       if (!response.ok) return;
       const plugins = await response.json();
       if (!Array.isArray(plugins)) return;
@@ -260,7 +260,8 @@
       `Service worker: ${"serviceWorker" in navigator ? (navigator.serviceWorker.controller ? "controlling" : "registered") : "unavailable"}`,
       `Scramjet: ${typeof window.$scramjet === "undefined" ? "not loaded" : "loaded"}`,
       `Controller: ${typeof window.$scramjetController === "undefined" ? "not loaded" : "loaded"}`,
-      `Wisp endpoint: ${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/wisp/`,
+      `Edition: ${window.NightShiftWisp.isStatic ? "static" : "server"}`,
+      `Wisp endpoint: ${window.NightShiftWisp.isStatic ? window.NightShiftWisp.redacted(window.NightShiftWisp.current()) : window.NightShiftWisp.current()}`,
       `Screen: ${window.screen?.width || "?"}x${window.screen?.height || "?"}`,
     ];
     if (diagnosticErrors.length > 0) {
@@ -1030,7 +1031,7 @@
     } else if (page === "plugins") {
       addNote("Plugins can add browser features or change the interface. Only install plugins from sources you trust. Changes take effect after the page reloads.");
       const enabledPlugins = loadPluginPreferences();
-      fetch("/api/plugins", { cache: "no-store" }).then(response => {
+      fetch(window.NightShiftWisp.pluginsUrl, { cache: "no-store" }).then(response => {
         if (!response.ok) throw new Error("Plugin list unavailable");
         return response.json();
       }).then(plugins => {
@@ -1112,12 +1113,13 @@
         });
       }).catch(() => addNote("Could not load the installed plugin list."));
     } else if (page === "about") {
+      if (window.NightShiftWisp.isStatic) addNote("Static Edition: this copy runs entirely in your browser and connects to the Wisp server you choose.");
       addNote("NightShift routes web pages through the configured proxy connection. The project source and release notes are available here:");
       addNote("AI usage: NightShift is developed with the help of AI coding assistants (Anthropic's Claude Code). The maintainer directs the work, and commits made with its help are credited as co-authored.");
       addRow("NightShift source", "GitHub repository", "https://github.com/NightShift-Network/NightShift-source");
       addRow("Created by palmtree890", "GitHub profile", "https://github.com/palmtree890");
     } else if (page === "privacy") {
-      addNote("History, downloads, bookmarks, shortcuts, search preferences, cloaking options, and transport preferences are stored in this browser’s local storage. The app also loads the configured Umami analytics script to measure website usage. Browsing destinations are requested through the NightShift server, which can see destination connection details. Avoid entering sensitive information unless you trust the server operator.");
+      addNote(`History, downloads, bookmarks, shortcuts, search preferences, cloaking options, and transport preferences are stored in this browser’s local storage. The app also loads the configured Umami analytics script to measure website usage. Browsing destinations are requested through the ${window.NightShiftWisp.isStatic ? "Wisp server you chose" : "NightShift server"}, which can see destination connection details. Avoid entering sensitive information unless you trust the server operator.`);
       addNote(sessionOnly
         ? "Session-only history is on: your history and downloads are kept in memory only and are never written to this browser. They clear when the tab closes."
         : "Turn on session-only history in Settings to keep history and downloads in memory only — useful on a shared machine. You can also set a panic key and clear browsing data from Settings.");
@@ -1400,8 +1402,8 @@
       }));
     }
     await transportLoads.get(kind);
-    if (kind === "epoxy") return new window.EpoxyTransport.default({ wisp: `${location.protocol === "https:" ? "wss:" : "ws:"}//${location.host}/wisp/` });
-    return new window.LibcurlTransport.LibcurlClient({ wisp: `${location.protocol === "https:" ? "wss:" : "ws:"}//${location.host}/wisp/` });
+    if (kind === "epoxy") return new window.EpoxyTransport.default({ wisp: window.NightShiftWisp.current() });
+    return new window.LibcurlTransport.LibcurlClient({ wisp: window.NightShiftWisp.current() });
   }
 
   // Scramjet stringifies a missing history URL, so a page calling
@@ -1594,6 +1596,7 @@
     if (!tab) return;
     const target = normalizeInput(value);
     if (!target) return;
+    if (!isInternalUrl(target) && window.NightShiftConnect && !window.NightShiftConnect.beforeOpening()) return;
     closeFind();
     if (fullscreenMode && isInternalUrl(target)) exitFullscreenMode();
     clearTimeout(tab.loadingTimer);
@@ -1911,7 +1914,7 @@
   });
   document.querySelector("#panic-key-clear")?.addEventListener("click", () => { panicKeyDraft = ""; panicKeyInput.value = ""; });
   document.querySelector("#clear-browsing")?.addEventListener("click", quickClear);
-  fetch("/api/auth", { cache: "no-store" })
+  if (!window.NightShiftWisp.isStatic) fetch("/api/auth", { cache: "no-store" })
     .then(response => response.ok ? response.json() : null)
     .then(info => { if (info?.enabled) document.querySelector("#logout-section")?.removeAttribute("hidden"); })
     .catch(() => {});
@@ -2382,6 +2385,8 @@
     const params = new URLSearchParams(location.search);
     if (params.has("nocloak") || params.has("cloaked")) return;
     if (!cloakSettings.autoCloak) return;
+    // Cloaking opens a new tab, which would lose a connect link or the prompt.
+    if (window.NightShiftWisp.pending || !window.NightShiftWisp.current()) return;
     if (sessionStorage.getItem("nightshift-autocloak-attempted")) return;
     sessionStorage.setItem("nightshift-autocloak-attempted", "1");
     openCloaked(favoriteCloakMode);

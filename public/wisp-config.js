@@ -91,5 +91,8 @@
     });
   }
 
-  window.NightShiftWisp = { isStatic, preset, pending, normalize, saved, current, save, reset, test, redacted };
+  // A static host cannot scan for plugins, so the build lists them in a file.
+  const pluginsUrl = isStatic ? "/plugins/index.json" : "/api/plugins";
+
+  window.NightShiftWisp = { isStatic, pluginsUrl, preset, pending, normalize, saved, current, save, reset, test, redacted };
 })();
