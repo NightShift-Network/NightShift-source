@@ -1,6 +1,7 @@
 import { execFileSync } from "node:child_process";
 import fs from "node:fs/promises";
 import { createRequire } from "node:module";
+import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
@@ -19,11 +20,31 @@ const pluginStore = path.resolve(values.plugins);
 const contains = (parent, child) => child === parent || child.startsWith(parent.endsWith(path.sep) ? parent : parent + path.sep);
 if (contains(sourceRoot, output) || contains(output, sourceRoot)) throw new Error("Choose a separate output folder, outside NightShift-source.");
 
-// Start clean, but only ever clear a folder this script filled before.
+// Start clean, but only ever clear a folder this script filled before. The
+// proxy build also writes SOURCE_COMMIT.txt, so that alone proves nothing.
 const present = (await fs.readdir(output).catch(() => [])).filter(name => name !== ".git");
-if (present.length && !present.includes("SOURCE_COMMIT.txt") && present.some(name => !["README.md", "LICENSE"].includes(name))) {
+const earlierBuild = ["SOURCE_COMMIT.txt", ".nojekyll", "config.js"].every(name => present.includes(name)) && !present.includes("server.js") && !present.some(name => name.startsWith(".env"));
+if (!earlierBuild && present.some(name => !["README.md", "LICENSE"].includes(name))) {
   throw new Error(`${output} has other files in it. Choose an empty folder or an earlier static build.`);
 }
+
+// List the plugins now, since there is no server to do it later. Search
+// suggestions need one, so that plugin is left out.
+const pluginFiles = new Map();
+const staging = await fs.mkdtemp(path.join(os.tmpdir(), "nightshift-plugins-"));
+try {
+  await fs.cp(pluginStore, path.join(staging, "official"), { recursive: true, filter: source => path.basename(source) !== ".git" });
+  const plugins = (await listPlugins(staging)).filter(plugin => plugin.id !== "search-suggestions");
+  if (!plugins.length) throw new Error(`No plugins found in ${pluginStore}`);
+  for (const url of plugins.flatMap(plugin => [plugin.script, ...plugin.styles]).filter(Boolean)) {
+    const name = decodeURIComponent(url.slice(1));
+    pluginFiles.set(name, await fs.readFile(path.join(staging, name.slice("plugins/".length))));
+  }
+  pluginFiles.set("plugins/index.json", JSON.stringify(plugins));
+} finally {
+  await fs.rm(staging, { recursive: true });
+}
+
 for (const name of present) await fs.rm(path.join(output, name), { recursive: true });
 
 const target = (...parts) => path.join(output, ...parts);
@@ -68,22 +89,7 @@ for (const [folder, [from, names]] of Object.entries(runtime)) {
   for (const name of names) await write(`${folder}/${name}`, await fs.readFile(path.join(from, name)));
 }
 
-// List the plugins now, since there is no server to do it later. Search
-// suggestions need one, so that plugin is left out.
-const staging = await fs.mkdtemp(target(".plugins-"));
-try {
-  await fs.cp(pluginStore, path.join(staging, "official"), { recursive: true, filter: source => path.basename(source) !== ".git" });
-  const plugins = (await listPlugins(staging)).filter(plugin => plugin.id !== "search-suggestions");
-  if (!plugins.length) throw new Error(`No plugins found in ${pluginStore}`);
-  for (const url of plugins.flatMap(plugin => [plugin.script, ...plugin.styles]).filter(Boolean)) {
-    const name = decodeURIComponent(url.slice(1));
-    await write(name, await fs.readFile(path.join(staging, name.slice("plugins/".length))));
-  }
-  await write("plugins/index.json", JSON.stringify(plugins));
-} finally {
-  await fs.rm(staging, { recursive: true });
-}
-
+for (const [name, content] of pluginFiles) await write(name, content);
 for (const name of ["README.md", "config.js", "vercel.json", "render.yaml"]) await write(name, await fs.readFile(path.join(sourceRoot, "static", name)));
 await write(".nojekyll", "");
 const commit = execFileSync("git", ["rev-parse", "HEAD"], { cwd: sourceRoot, encoding: "utf8" });

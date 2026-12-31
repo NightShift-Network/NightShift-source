@@ -44,10 +44,10 @@ window.NIGHTSHIFT_STATIC = {
 
 ## Updating
 
-Open your fork on GitHub and choose **Sync fork**.
+Open your fork on GitHub and choose **Sync fork**. Your `config.js` change is kept. If you changed other files, GitHub may report a conflict; don't choose to discard your commits unless you have saved a copy of `config.js`.
 
 ## Different from the server version
 
 - Search suggestions and password protection are not included, because they need a server.
 - `.onion` sites work only if your Wisp server supports them.
-- The site includes NightShift's Umami analytics script. To remove it, delete the `umami` script tag from `index.html`.
+- The site includes NightShift's Umami analytics script. You can delete the `umami` script tag from `index.html`, but updates will then conflict with your change.

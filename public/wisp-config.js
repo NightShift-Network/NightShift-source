@@ -86,6 +86,10 @@
   }
 
   if (isStatic && window.document) {
+    // A link opened in a tab that is already here changes only the hash.
+    window.addEventListener("hashchange", () => {
+      if (window.location.hash.startsWith("#wisp=")) window.location.reload();
+    });
     window.document.addEventListener("DOMContentLoaded", () => {
       window.document.querySelectorAll("[data-static-only]").forEach(element => { element.hidden = false; });
     });

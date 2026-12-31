@@ -25,7 +25,7 @@ before(async () => {
   await fs.mkdir(path.join(site, ".git"));
   await fs.writeFile(path.join(site, ".git/HEAD"), "keep");
   await fs.writeFile(path.join(site, "old.js"), "stale");
-  await fs.writeFile(path.join(site, "SOURCE_COMMIT.txt"), "older build");
+  for (const name of ["SOURCE_COMMIT.txt", ".nojekyll", "config.js"]) await fs.writeFile(path.join(site, name), "older build");
   const result = build(site, "--plugins", store);
   assert.equal(result.status, 0, result.stderr);
 });
@@ -80,4 +80,17 @@ test("it refuses to clear a folder it did not make", async () => {
   assert.notEqual(result.status, 0);
   assert.match(result.stderr, /has other files/);
   assert.ok((await fs.readdir(store)).includes("plugin.json"));
+});
+
+test("it refuses to clear a NightShift-proxy checkout", async t => {
+  const proxy = await fs.mkdtemp(path.join(os.tmpdir(), "nightshift-proxy-"));
+  t.after(() => fs.rm(proxy, { recursive: true, force: true }));
+  for (const name of ["SOURCE_COMMIT.txt", "server.js", ".env"]) await fs.writeFile(path.join(proxy, name), "keep");
+  assert.match(build(proxy, "--plugins", store).stderr, /has other files/);
+  assert.deepEqual((await fs.readdir(proxy)).sort(), [".env", "SOURCE_COMMIT.txt", "server.js"]);
+});
+
+test("a wrong plugins folder leaves the earlier build alone", async () => {
+  assert.notEqual(build(site, "--plugins", path.join(store, "missing")).status, 0);
+  assert.ok(await exists("index.html"));
 });
