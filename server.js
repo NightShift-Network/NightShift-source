@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import http from "node:http";
 import path from "node:path";
 import { createRequire } from "node:module";
@@ -59,6 +60,10 @@ app.post("/api/suggest", express.json({ limit: "2kb" }), async (req, res) => {
     res.json({ suggestions: [] });
   }
 });
+if (/^(off|false|no|0)$/i.test(process.env.NIGHTSHIFT_ANALYTICS?.trim())) {
+  const script = `window.NIGHTSHIFT_ANALYTICS = false;\n${readFileSync("public/analytics.js", "utf8")}`;
+  app.get("/analytics.js", (req, res) => res.type("js").set("Cache-Control", "no-cache").send(script));
+}
 app.use(express.static("public"));
 
 // Unmatched routes: serve the styled 404 page to browsers and a plain 404 to

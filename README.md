@@ -59,6 +59,20 @@ sudo ./setup.sh --disable-blocked-page  # back to the normal sign-in page
 
 `--password` prompts twice (min 8 characters); use `--password-file FILE` for unattended installs, and `--interactive` offers the choice in the wizard. Only a salted scrypt hash and a random session secret are stored, in the root-only `.nightshift.env`. Optionally, `--blocked-page` (install) or `--enable-blocked-page` (running install) shows signed-out visitors a fake "This page is blocked" screen at every address instead of the sign-in form; click its icon (or go to `/login`) to sign in. The screen is styled to match the visitor's browser (Edge, Firefox, Safari, or Chrome for everything else). It is off by default; `--disable-blocked-page` turns it off. For local `npm start`, set `AUTH_BLOCKED_PAGE=on`. Sign-in sets a signed 30-day `HttpOnly` cookie, repeated failures lock an address out for 15 minutes, and Settings → Privacy & safety shows a Log out button. Changing or removing the password signs everyone out. For local `npm start`, set `AUTH_PASSWORD=...` in `.env` or the environment.
 
+### Usage stats
+
+NightShift counts visits with its own Umami analytics server. Each person can turn this off in **Settings → Privacy & safety**, and it stays off in browsers that send Do Not Track or Global Privacy Control. When it is off, the analytics script is never loaded.
+
+To turn it off for everyone on your server:
+
+```sh
+sudo ./setup.sh --domain example.com --email you@example.com --no-analytics   # at install time
+sudo ./setup.sh --disable-analytics   # on a running install
+sudo ./setup.sh --enable-analytics    # allow it again
+```
+
+The `--interactive` wizard asks too. For Node.js, set `NIGHTSHIFT_ANALYTICS=off` in the environment before `npm start`.
+
 ### Tor onion sites
 
 NightShift routes `.onion` destinations through Tor while leaving all other traffic direct. A bundled Tor sidecar is **enabled by default**; the installer starts it automatically. To disable onion routing:

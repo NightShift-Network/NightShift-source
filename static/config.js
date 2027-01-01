@@ -3,3 +3,6 @@
 window.NIGHTSHIFT_STATIC = {
   wisp: "",
 };
+
+// Change true to false to turn off anonymous usage stats for every visitor.
+window.NIGHTSHIFT_ANALYTICS = true;

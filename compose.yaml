@@ -10,6 +10,8 @@ services:
       NIGHTSHIFT_PLUGINS_DIR: /app/plugins
       # DNS for destination sites. Empty uses encrypted DNS; see .env.example.
       WISP_DNS_SERVERS: "${WISP_DNS_SERVERS:-}"
+      # "off" turns off usage stats for everyone.
+      NIGHTSHIFT_ANALYTICS: "${NIGHTSHIFT_ANALYTICS:-}"
       # Onion-only routing. Empty disables it; the installer sets this to
       # tor:9050 for the sidecar below, or to a custom SOCKS endpoint.
       TOR_SOCKS: "${NIGHTSHIFT_TOR_SOCKS:-}"

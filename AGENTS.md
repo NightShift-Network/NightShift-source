@@ -16,6 +16,7 @@ NightShift is a Node.js/Express proxy. `server.js` serves the app, a styled 404 
 - PM2 deployments should restart the named process after server changes: `pm2 restart nightshift`.
 - VPS deployments use `setup.sh --plugins` for interactive trusted Git store installation or `setup.sh --plugin-url URL` (also accepted as `--pluin-url`) for non-interactive installation; `setup.sh --plugins list` (alias `ls`) lists installed store names and Git origins. `setup.sh --update` fast-forwards every installed store along with the source checkout. `setup.sh --remove-plugin [STORE_NAME]` removes a selected store checkout after confirmation, or shows an interactive picker when no name is supplied. Store repositories are installed in the sibling `NightShift-data/plugins/` directory so source updates do not affect them, and are mounted read-only into the container.
 - `setup.sh --password` (or `--password-file FILE`) enables the optional password gate, `--no-password` disables it, and `--set-password`/`--remove-password` change it on a running install without other changes. See the Optional Password Protection section.
+- `setup.sh --analytics`/`--no-analytics` choose usage stats at install or with `--update`; `--enable-analytics`/`--disable-analytics` change a running install and rebuild the image, because older images ignore the setting. The choice is saved as `NIGHTSHIFT_ANALYTICS` in `.nightshift.env`.
 - `setup.sh --tor` enables onion-only routing with a bundled Tor sidecar; `setup.sh --tor-socks HOST:PORT` uses an existing Tor SOCKS proxy; `setup.sh --no-tor` disables it. `setup.sh --tor-status` reports onion-routing health (routing on/off, sidecar running, Tor bootstrap %, app→proxy reachability) and the command to fix any problem. See the Tor and Onion Support section.
 
 Run `npm test` for the automated tests in `tests/`; the static build tests need the frontend transformation tools (`npm install --no-save --package-lock=false clean-css@5 html-minifier-terser@7 javascript-obfuscator@4`). No lint is configured. The publish workflow and `publish.sh --local` install the frontend transformation tools before publishing.
@@ -52,6 +53,7 @@ Keep secrets and host-specific settings out of source control; use environment v
 
 - `public/wisp-config.js` picks the Wisp server (saved in this browser, then the preset in `config.js`), tests it, and reads `#wisp=` connect links. It must load before Umami so analytics never records a key. Get Wisp addresses only from `NightShiftWisp.current()`.
 - `public/wisp-connect.js` holds the connect window and the Settings section. A connect link must never be used until the person confirms it.
+- Site owners edit `static/config.js` in their forks. Changing its `NIGHTSHIFT_STATIC` lines gives them merge conflicts, so add new settings as separate statements at the end.
 - Elements marked `data-static-only hidden` show only in the static edition, such as the "Static Edition" label.
 - Plugins come from `NightShiftWisp.pluginsUrl`. The static list is `/plugins/index.json`, because Vercel treats a root `api/` folder as server code. `search-suggestions` is left out because it needs `/api/suggest`.
 - The site must be at the top of its domain. The build adds an inline message for GitHub Pages subfolders.
@@ -95,7 +97,7 @@ The `nightshift://shortcuts` page lists the supported browser keyboard shortcuts
 
 The tab bar's fullscreen control enters fullscreen for the active external site. Hide the browser chrome while fullscreen, leaving the site edge-to-edge beneath a compact address bar and Esc exit control. Escape and the visible Esc button both exit; switching to an internal page also exits fullscreen. Use the native Fullscreen API when available and retain the CSS fullscreen fallback if it is denied.
 
-The app shell loads Umami analytics from `https://umami.palmtree.technology/script.js` using the website ID in `public/index.html`. Preserve this script when editing the document head unless analytics is intentionally removed.
+`public/analytics.js` is the only file that may load Umami (`https://umami.palmtree.technology/script.js`). It loads nothing when the owner (`NIGHTSHIFT_ANALYTICS=off` on the server, or `window.NIGHTSHIFT_ANALYTICS = false` in the static `config.js`), the person (Settings, `nightshift-analytics` in local storage) or the browser (Do Not Track, Global Privacy Control) has turned it off. Keep it after `wisp-config.js` in the document head, keep Settings and the Privacy page honest about its state, and never add a direct Umami tag.
 
 ### External Assets
 

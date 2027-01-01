@@ -11,7 +11,7 @@
   <link id="apple-touch-icon" rel="apple-touch-icon" href="/images/nightshift.png">
   <link rel="stylesheet" href="/fonts.css">
   <script src="/wisp-config.js"></script>
-  <script defer src="https://umami.palmtree.technology/script.js" data-website-id="7505e3a6-2dac-4e12-b4b8-9b9c7d1c5eb4"></script>
+  <script src="/analytics.js"></script>
   <link rel="stylesheet" href="/style.css">
 </head>
 <body>
@@ -222,6 +222,13 @@
               <span>Session-only history</span>
             </label>
             <p class="settings-help">Keeps bookmarks, but holds browsing history and downloads in memory only — nothing is written to this browser. Turning it on clears any history and downloads already saved here.</p>
+          </div>
+          <div class="settings-checkbox-row">
+            <label class="settings-checkbox-label" for="analytics">
+              <input id="analytics" type="checkbox">
+              <span>Share anonymous usage stats</span>
+            </label>
+            <p id="analytics-help" class="settings-help"></p>
           </div>
           <label class="settings-label" for="panic-key">Panic key</label>
           <div class="panic-key-row">

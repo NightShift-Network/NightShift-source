@@ -24,6 +24,7 @@ TOR_SOCKS_ARG=""
 AUTH_CHOICE=""
 AUTH_PASSWORD_FILE=""
 BLOCKED_CHOICE=""
+ANALYTICS_CHOICE=""
 
 add_domains() {
   local input="$1"
@@ -112,6 +113,30 @@ read_saved_auth_secret() {
 
 read_saved_blocked_page() {
   [[ -f $ENV_FILE ]] && sed -n 's/^NIGHTSHIFT_BLOCKED_PAGE=//p' "$ENV_FILE" | tail -n 1
+}
+
+read_saved_analytics() {
+  [[ -f $ENV_FILE ]] && sed -n 's/^NIGHTSHIFT_ANALYTICS=//p' "$ENV_FILE" | tail -n 1
+}
+
+# The usage stats setting after this run: "on" unless turned off. Accepts the
+# same words as server.js, in case the env file was edited by hand.
+analytics_setting() {
+  local value="${ANALYTICS_CHOICE:-$(read_saved_analytics || true)}"
+  case "${value,,}" in off|false|no|0) echo off ;; *) echo on ;; esac
+}
+
+# Saves the usage stats choice; without one, the env file is left alone.
+write_analytics_env() {
+  [[ -n $ANALYTICS_CHOICE ]] || return 0
+  local tmp
+  tmp="$(mktemp)"
+  if [[ -f $ENV_FILE ]]; then
+    awk '!/^NIGHTSHIFT_ANALYTICS=/' "$ENV_FILE" > "$tmp"
+  fi
+  printf 'NIGHTSHIFT_ANALYTICS=%s\n' "$ANALYTICS_CHOICE" >> "$tmp"
+  install -m 600 "$tmp" "$ENV_FILE"
+  rm -f "$tmp"
 }
 
 # Prints a scrypt hash (scrypt.<salt>.<hash>, compatible with auth.js) for the
@@ -256,6 +281,10 @@ Options:
   --no-blocked-page       Send signed-out visitors straight to the sign-in page (default)
   --enable-blocked-page   Turn the blocked screen on for a running install (no other changes)
   --disable-blocked-page  Turn the blocked screen off for a running install
+  --analytics             Allow anonymous usage stats; each person can still turn them off (default)
+  --no-analytics          Turn usage stats off for everyone who uses this server
+  --enable-analytics      Allow usage stats on a running install (no other changes)
+  --disable-analytics     Turn usage stats off on a running install
   --start                 Start the container
   --stop                  Stop the container
   --restart               Restart the container
@@ -349,6 +378,10 @@ while (($#)); do
     --no-blocked-page) BLOCKED_CHOICE="off"; shift ;;
     --enable-blocked-page) BLOCKED_CHOICE="on"; MODE="auth"; shift ;;
     --disable-blocked-page) BLOCKED_CHOICE="off"; MODE="auth"; shift ;;
+    --analytics) ANALYTICS_CHOICE="on"; shift ;;
+    --no-analytics) ANALYTICS_CHOICE="off"; shift ;;
+    --enable-analytics) ANALYTICS_CHOICE="on"; MODE="auth"; shift ;;
+    --disable-analytics) ANALYTICS_CHOICE="off"; MODE="auth"; shift ;;
     --tor-status|--tor-check) MODE="tor_status"; shift ;;
     --help|-h) usage; exit 0 ;;
     *) echo "Unknown option: $1" >&2; usage >&2; exit 2 ;;
@@ -787,6 +820,13 @@ interactive_setup() {
     echo ""
   fi
 
+  if [[ -z $ANALYTICS_CHOICE && $INTERACTIVE == yes ]]; then
+    local want_analytics=""
+    read -r -p "Share anonymous usage stats with NightShift's developer? Currently $(analytics_setting). [y/n, Enter keeps]: " want_analytics </dev/tty || exit 1
+    case "$want_analytics" in y|Y|yes) ANALYTICS_CHOICE="on" ;; n|N|no) ANALYTICS_CHOICE="off" ;; esac
+    echo ""
+  fi
+
   echo "--------------------------------------------------"
   echo "NightShift Setup Summary:"
   if [[ ${#DOMAINS[@]} -eq 1 ]]; then
@@ -804,6 +844,7 @@ interactive_setup() {
   esac
   local blocked_summary="${BLOCKED_CHOICE:-$(read_saved_blocked_page || true)}"
   echo "  Blocked page:  $([[ $blocked_summary == on ]] && echo on || echo off)"
+  echo "  Usage stats:   $(analytics_setting)"
   echo "--------------------------------------------------"
   if ! confirm "Proceed with setup?"; then
     echo "Setup cancelled."
@@ -992,6 +1033,7 @@ case "$MODE" in
     [[ -f $ENV_FILE ]] || { printf 'NIGHTSHIFT_PORT=%s\n' "$PORT" > "$ENV_FILE"; chmod 600 "$ENV_FILE"; }
     write_tor_env
     write_auth_env
+    write_analytics_env
     remove_tor_sidecar
     "${COMPOSE[@]}" up -d --build
     ensure_tor_sidecar
@@ -1001,7 +1043,15 @@ case "$MODE" in
     command -v docker >/dev/null || { echo "Docker is not installed; run setup first." >&2; exit 1; }
     [[ -f $ENV_FILE ]] || { echo "NightShift is not set up yet; run setup first." >&2; exit 1; }
     write_auth_env
-    "${COMPOSE[@]}" up -d --no-build "${TARGET_SERVICES[@]}"
+    write_analytics_env
+    build_option="--no-build"
+    [[ -z $ANALYTICS_CHOICE ]] || build_option="--build" # older images ignore it
+    "${COMPOSE[@]}" up -d "$build_option" "${TARGET_SERVICES[@]}"
+    if [[ $ANALYTICS_CHOICE == off ]]; then
+      echo "Usage stats are OFF for everyone who uses this server."
+    elif [[ $ANALYTICS_CHOICE == on ]]; then
+      echo "Usage stats are ON. Each person can turn them off in Settings."
+    fi
     if [[ -n $AUTH_CHOICE ]]; then
       if [[ -n $AUTH_HASH ]]; then
         echo "Password protection is ON. Existing sessions were signed out."
@@ -1290,6 +1340,7 @@ install -m 600 "$tmp_env" "$ENV_FILE"
 rm -f "$tmp_env"
 write_tor_env
 write_auth_env
+write_analytics_env
 
 # A previous manual setup may have put this hostname in Ubuntu's default site.
 # Preserve a backup and disable only that file when it contains no other named

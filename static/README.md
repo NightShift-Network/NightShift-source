@@ -40,7 +40,22 @@ window.NIGHTSHIFT_STATIC = {
 };
 ```
 
-**Anyone who opens the site can read this address, including its key**, and browse through your server.
+Visitors then use your server without being asked. Anyone who already saved a different server keeps it, and can switch with **Settings > Wisp server > Use site default**.
+
+Before you set one:
+
+- **Use an address that stays the same.** ez2wisp's automatic Cloudflare address changes each time it starts, which would break the site for everyone. Choose your own Cloudflare tunnel or your own domain in its setup instead.
+- **Anyone who opens the site can read this address, including its key**, and browse through your server. Websites see that browsing as coming from your server's internet connection, so for a public site, use a VPS instead of your home connection.
+
+## Usage stats
+
+NightShift counts visits with its own Umami analytics server. Visitors can turn this off in **Settings > Privacy & safety**, and it stays off in browsers that send Do Not Track or Global Privacy Control. To turn it off for everyone, change the last line of `config.js`:
+
+```js
+window.NIGHTSHIFT_ANALYTICS = false;
+```
+
+When it is off, the analytics script is never loaded.
 
 ## Updating
 
@@ -50,4 +65,3 @@ Open your fork on GitHub and choose **Sync fork**. Your `config.js` change is ke
 
 - Search suggestions and password protection are not included, because they need a server.
 - `.onion` sites work only if your Wisp server supports them.
-- The site includes NightShift's Umami analytics script. You can delete the `umami` script tag from `index.html`, but updates will then conflict with your change.

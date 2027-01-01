@@ -35,7 +35,7 @@ const read = file => fs.readFile(path.join(site, file), "utf8");
 const exists = file => fs.access(path.join(site, file)).then(() => true, () => false);
 
 test("every file the site loads is there", async () => {
-  const wanted = ["index.html", "entertainment.html", "404.html", "app.js", "sw.js", "style.css", "config.js", "wisp-config.js", "wisp-connect.js",
+  const wanted = ["index.html", "entertainment.html", "404.html", "app.js", "sw.js", "style.css", "config.js", "analytics.js", "wisp-config.js", "wisp-connect.js",
     "scram/scramjet.js", "scram/scramjet.wasm", "controller/controller.api.js", "controller/controller.inject.js", "controller/controller.sw.js",
     "epoxy/index.js", "libcurl/index.js", ".nojekyll", "vercel.json", "render.yaml", "README.md", "SOURCE_COMMIT.txt", ".git/HEAD"];
   for (const file of wanted) assert.ok(await exists(file), file);
@@ -58,12 +58,14 @@ test("server-only and stale files are left out", async () => {
 });
 
 test("settings load before anything that depends on them", async () => {
+  assert.match(await read("config.js"), /window\.NIGHTSHIFT_ANALYTICS = true;/);
   assert.match(await read("config.js"), /window\.NIGHTSHIFT_STATIC = \{\s*wisp: "",?\s*\};/);
   for (const page of ["index.html", "entertainment.html"]) {
     const html = await read(page);
-    const [config, wisp, umami] = ["/config.js", "/wisp-config.js", "umami.palmtree"].map(text => html.indexOf(text));
+    const [config, wisp, analytics] = ["/config.js", "/wisp-config.js", "/analytics.js"].map(text => html.indexOf(text));
     assert.ok(config > 0 && config < wisp, page);
-    if (umami > 0) assert.ok(wisp < umami, page);
+    if (page === "index.html") assert.ok(wisp < analytics, page);
+    assert.doesNotMatch(html, /umami/, page); // only analytics.js may load it
   }
 });
 

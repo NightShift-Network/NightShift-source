@@ -100,6 +100,7 @@
   const cloakRedirectInput = document.querySelector("#cloak-redirect");
   const cloakTabButton = document.querySelector("#cloak-tab");
   const sessionOnlyCheckbox = document.querySelector("#session-only");
+  const analyticsCheckbox = document.querySelector("#analytics");
   const panicKeyInput = document.querySelector("#panic-key");
   const panicUrlInput = document.querySelector("#panic-url");
   let panicKeyDraft = "";
@@ -1119,7 +1120,7 @@
       addRow("NightShift source", "GitHub repository", "https://github.com/NightShift-Network/NightShift-source");
       addRow("Created by palmtree890", "GitHub profile", "https://github.com/palmtree890");
     } else if (page === "privacy") {
-      addNote(`History, downloads, bookmarks, shortcuts, search preferences, cloaking options, and transport preferences are stored in this browser’s local storage. The app also loads the configured Umami analytics script to measure website usage. Browsing destinations are requested through the ${window.NightShiftWisp.isStatic ? "Wisp server you chose" : "NightShift server"}, which can see destination connection details. Avoid entering sensitive information unless you trust the server operator.`);
+      addNote(`History, downloads, bookmarks, shortcuts, search preferences, cloaking options, and transport preferences are stored in this browser’s local storage. ${window.NightShiftAnalytics.state() === "on" ? "NightShift also counts usage with its own Umami analytics server. You can turn that off in Settings, under Privacy & safety." : "Usage stats are off, so nothing is sent to NightShift’s analytics server."} Browsing destinations are requested through the ${window.NightShiftWisp.isStatic ? "Wisp server you chose" : "NightShift server"}, which can see destination connection details. Avoid entering sensitive information unless you trust the server operator.`);
       addNote(sessionOnly
         ? "Session-only history is on: your history and downloads are kept in memory only and are never written to this browser. They clear when the tab closes."
         : "Turn on session-only history in Settings to keep history and downloads in memory only — useful on a shared machine. You can also set a panic key and clear browsing data from Settings.");
@@ -1730,6 +1731,14 @@
     heroAddress.placeholder = `Search ${labels[searchSettings.engine] || "the web"} or enter an address`;
   }
 
+  const ANALYTICS_HELP = {
+    on: "Sends page visits and basic browser details to NightShift's own Umami server, to count how many people use it. Turning this off reloads NightShift.",
+    off: "Usage stats are off. Nothing is sent.",
+    owner: "The owner of this site has turned usage stats off. Nothing is sent.",
+    browser: "Your browser asks sites not to track you, so usage stats are off. Nothing is sent.",
+    storage: "This browser blocks saved settings, so usage stats are off. Nothing is sent.",
+  };
+
   function populateSettings() {
     searchEngineSelect.value = searchSettings.engine;
     browserTransportSelect.value = browserTransport;
@@ -1742,6 +1751,10 @@
     if (autoCloakCheckbox) autoCloakCheckbox.checked = Boolean(cloakSettings.autoCloak);
     if (appleTouchDisguiseCheckbox) appleTouchDisguiseCheckbox.checked = Boolean(appleTouchDisguise);
     if (sessionOnlyCheckbox) sessionOnlyCheckbox.checked = sessionOnly;
+    const analytics = window.NightShiftAnalytics.state();
+    analyticsCheckbox.checked = analytics === "on";
+    analyticsCheckbox.disabled = !["on", "off"].includes(analytics);
+    document.querySelector("#analytics-help").textContent = ANALYTICS_HELP[analytics];
     panicKeyDraft = privacySettings.panicKey;
     if (panicKeyInput) panicKeyInput.value = describeKey(privacySettings.panicKey);
     if (panicUrlInput) panicUrlInput.value = privacySettings.panicUrl;
@@ -2059,6 +2072,8 @@
         notify("Settings saved. Reload Nightshift to apply the new transport.");
       });
     }
+    // A stats script that already ran can only be stopped by reloading.
+    if (!analyticsCheckbox.disabled && window.NightShiftAnalytics.set(analyticsCheckbox.checked)) location.reload();
   });
   function openCloaked(mode, settings = cloakSettings) {
     if (mode === "none") { notify("Choose a cloaking method first."); return; }
