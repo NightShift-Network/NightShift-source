@@ -9,7 +9,8 @@
     "build:static": "node scripts/build-static.mjs",
     "build:proxy": "node scripts/publish-proxy.mjs",
     "publish:proxy": "node scripts/sync-proxy.mjs proxy",
-    "publish:static": "node scripts/sync-proxy.mjs static"
+    "publish:static": "node scripts/sync-proxy.mjs static",
+    "publish:site": "node scripts/sync-proxy.mjs site"
   },
   "dependencies": {
     "@mercuryworkshop/epoxy-transport": "^3.0.1",

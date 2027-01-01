@@ -52,7 +52,7 @@ fi
 if [[ "$local_publish" != true ]]; then
   echo "Pushing NightShift-source main..."
   git push origin main
-  echo "Pushed. The \"Publish proxy and static\" GitHub Actions workflow now publishes NightShift-proxy and NightShift-static."
+  echo "Pushed. The \"Publish proxy and static\" GitHub Actions workflow now publishes NightShift-proxy, NightShift-static and nightshift-network.github.io."
   echo "Check its progress in the repository's Actions tab."
   exit 0
 fi
@@ -92,3 +92,5 @@ echo "(The GitHub Actions workflow also publishes this push. If the proxy push b
 npm run publish:proxy
 echo "Publishing generated NightShift-static main from this machine..."
 npm run publish:static
+echo "Publishing the hosted Static Edition from this machine..."
+npm run publish:site

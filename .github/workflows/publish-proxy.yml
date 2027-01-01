@@ -17,10 +17,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     strategy:
-      # One failed target must not stop the other from publishing.
+      # One failed target must not stop the others from publishing.
       fail-fast: false
       matrix:
-        target: [proxy, static]
+        target: [proxy, static, site]
     steps:
       - name: Check out source
         uses: actions/checkout@v4
@@ -39,7 +39,7 @@ jobs:
       - name: Install frontend transformation tools
         run: npm install --no-save --package-lock=false clean-css@5 html-minifier-terser@7 javascript-obfuscator@4
 
-      - name: Publish NightShift-${{ matrix.target }}
+      - name: Publish ${{ matrix.target }}
         env:
           PROXY_REPO_TOKEN: ${{ secrets.PROXY_REPO_TOKEN }}
         run: |

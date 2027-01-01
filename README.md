@@ -11,6 +11,8 @@ The two repositories serve different purposes: the source stays readable for dev
 
 ## Host the Static Edition
 
+**Try it: [nightshift-network.github.io](https://nightshift-network.github.io)**. Bring your own Wisp server; the site asks for its address.
+
 [NightShift-static](https://github.com/NightShift-Network/NightShift-static) runs entirely in the browser, so it works on GitHub Pages, Vercel, and Render static sites. It connects to any Wisp server. [ez2wisp](https://github.com/NightShift-Network/ez2wisp) runs one on a PC, laptop, or VPS with one command. Search suggestions and password protection need the server version.
 
 ## Deploy on a VPS
@@ -155,7 +157,7 @@ NightShift is developed with the help of AI coding assistants, mainly Anthropic'
 
 Make changes in this readable source repository. The publisher generates the distribution by obfuscating frontend JavaScript and minifying HTML and CSS. Do not edit generated files by hand.
 
-Publishing is automatic: every push to `main` runs the **Publish proxy and static** GitHub Actions workflow (`.github/workflows/publish-proxy.yml`), which builds both distributions and pushes them to `NightShift-proxy` and `NightShift-static`. The workflow reads a `PROXY_REPO_TOKEN` repository secret (Settings → Secrets and variables → Actions) holding a fine-grained token with Contents read/write access to both repositories. It can also be started by hand from the Actions tab with **Run workflow**.
+Publishing is automatic: every push to `main` runs the **Publish proxy and static** GitHub Actions workflow (`.github/workflows/publish-proxy.yml`), which builds both distributions and pushes them to `NightShift-proxy` and `NightShift-static`. The static build also goes to `nightshift-network.github.io`, the hosted copy. The workflow reads a `PROXY_REPO_TOKEN` repository secret (Settings → Secrets and variables → Actions) holding a fine-grained token with Contents read/write access to all three repositories. It can also be started by hand from the Actions tab with **Run workflow**.
 
 ```sh
 git add -A

@@ -11,7 +11,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 - `npm install` — install dependencies.
 - `npm start` — run the server on port 3000 (`PORT=8080 npm start` to change). Open `http://localhost:3000`.
 - `npm run build:proxy -- /path/to/output` — generate the minified/obfuscated distribution into a **separate** output dir (the script refuses to write into the source root).
-- Publishing is automatic: every push to `main` runs `.github/workflows/publish-proxy.yml`, which builds and pushes the distributions to `NightShift-Network/NightShift-proxy` and `NightShift-Network/NightShift-static` using the `PROXY_REPO_TOKEN` repository secret. It can also be run by hand from the Actions tab.
+- Publishing is automatic: every push to `main` runs `.github/workflows/publish-proxy.yml`, which builds and pushes the distributions to `NightShift-Network/NightShift-proxy`, `NightShift-Network/NightShift-static` and `NightShift-Network/nightshift-network.github.io` (the hosted copy) using the `PROXY_REPO_TOKEN` repository secret. It can also be run by hand from the Actions tab.
 - `./publish.sh` — check for a clean `main` and push it (the workflow then publishes). `./publish.sh --local` / `npm run publish:proxy` — publish from this machine instead (requires `PROXY_REPO_TOKEN` in the environment or an ignored `.env`).
 - `docker compose up --build` — run containerized; binds `127.0.0.1:${NIGHTSHIFT_PORT:-3005}` and mounts `../NightShift-data/plugins` read-only.
 - `npm run build:static -- /path/to/output --plugins /path/to/official-plugins` — generate the static edition (see Static Edition in `AGENTS.md`).
@@ -51,7 +51,7 @@ New top-level server modules must also be added to the `COPY` line in `Dockerfil
 
 ## Source vs. distribution
 
-This repo (`NightShift-source`) is the readable canonical source. The published `NightShift-proxy` and `NightShift-static` repos are **generated output** — obfuscated/minified to be harder for web filters to fingerprint. The Wisp backend for the static edition is a separate, hand-written repo, `NightShift-Network/ez2wisp`. Never hand-edit generated files or copy them back; make the change here and publish. Commit source changes before publishing so `SOURCE_COMMIT.txt` matches; pushing to `main` publishes, so only push work that is ready to go public.
+This repo (`NightShift-source`) is the readable canonical source. The published `NightShift-proxy`, `NightShift-static` and `nightshift-network.github.io` repos are **generated output** — obfuscated/minified to be harder for web filters to fingerprint. The Wisp backend for the static edition is a separate, hand-written repo, `NightShift-Network/ez2wisp`. Never hand-edit generated files or copy them back; make the change here and publish. Commit source changes before publishing so `SOURCE_COMMIT.txt` matches; pushing to `main` publishes, so only push work that is ready to go public.
 
 ## Conventions
 

@@ -2,6 +2,8 @@
 
 NightShift that runs entirely in the browser. Host it free on GitHub Pages, Vercel or Render, and connect it to a Wisp server.
 
+**Try it first: [nightshift-network.github.io](https://nightshift-network.github.io)**
+
 There is nothing to build. This repository is the finished site, generated from [NightShift-source](https://github.com/NightShift-Network/NightShift-source).
 
 ## 1. Put it online

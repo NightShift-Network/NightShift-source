@@ -16,9 +16,12 @@ function readTokenFromEnvFile() {
   return tokenLine?.slice(tokenLine.indexOf("=") + 1).trim().replace(/^(['"])(.*)\1$/, "$2") || "";
 }
 
+const buildStatic = directory => ["scripts/build-static.mjs", directory, "--plugins", pluginsPath];
 const TARGETS = {
   proxy: { repository: "NightShift-proxy", build: directory => ["scripts/publish-proxy.mjs", directory] },
-  static: { repository: "NightShift-static", build: directory => ["scripts/build-static.mjs", directory, "--plugins", pluginsPath] },
+  static: { repository: "NightShift-static", build: buildStatic },
+  // The same build, served by GitHub Pages at https://nightshift-network.github.io.
+  site: { repository: "nightshift-network.github.io", build: buildStatic },
 };
 const target = TARGETS[process.argv[2] || "proxy"];
 if (!target) throw new Error(`Unknown target ${process.argv[2]}. Use one of: ${Object.keys(TARGETS).join(", ")}.`);
@@ -51,7 +54,7 @@ function run(command, args, cwd, env = process.env) {
 
 try {
   run("git", ["clone", `https://github.com/NightShift-Network/${target.repository}.git`, repositoryPath], sourceRoot, gitEnv);
-  if (target === TARGETS.static) {
+  if (target.build === buildStatic) {
     run("git", ["clone", "--depth", "1", "https://github.com/NightShift-Network/official-plugins.git", pluginsPath], sourceRoot);
   }
   run(process.execPath, target.build(repositoryPath), sourceRoot);
