@@ -75,11 +75,11 @@ test("special nights", () => {
 
 test("each secret is announced once, and damaged data is ignored", () => {
   store.set("nightshift-secrets", "{broken");
-  assert.match(discover("moon"), /^Secret 1 of 5 found/);
+  assert.match(discover("moon"), /^Secret 1 of 6 found/);
   assert.equal(discover("moon"), "");
-  assert.match(discover("wish"), /^Secret 2 of 5 found/);
+  assert.match(discover("wish"), /^Secret 2 of 6 found/);
   store.set("nightshift-secrets", '["nope","moon"]');
-  assert.match(discover("stars"), /^Secret 2 of 5 found/);
+  assert.match(discover("stars"), /^Secret 2 of 6 found/);
 });
 
 test("the secret pages stay secret", () => {

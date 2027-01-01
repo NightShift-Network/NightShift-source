@@ -90,6 +90,7 @@
     moon: ["Tonight’s moon", "nightshift://moon shows the real moon.", "Some pages aren’t on any list. Try naming what’s in our logo."],
     wish: ["Make a wish", "You caught a shooting star.", "When the stars are out, be quick."],
     late: ["Night shift", "You were here between midnight and 5 AM.", "Some words only show up when most people are asleep."],
+    astronaut: ["Lost astronaut", "You waved at someone who took a wrong turn.", "Someone is floating around on a page that doesn’t exist."],
     event: ["Special night", "You saw the sky on a full moon, a meteor shower or New Year’s.", "The sky isn’t the same every night. Check a calendar."],
   };
 
