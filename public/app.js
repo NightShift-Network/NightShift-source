@@ -3,6 +3,9 @@
   const browserTabButton = document.querySelector("#browser-tab");
   const framesEl = document.querySelector("#frames");
   const homeView = document.querySelector("#home-view");
+  const heroTagline = homeView.querySelector(".hero-tagline");
+  const defaultTagline = heroTagline.textContent;
+  let homeShown = false;
   const pageLoading = document.querySelector("#page-loading");
   const pageLoadingNote = document.querySelector("#page-loading-note");
   const alternateTransportButton = document.querySelector("#retry-other-transport");
@@ -29,12 +32,16 @@
   const settingsDialog = document.querySelector("#settings");
   const INTERNAL_NEW_TAB = "nightshift://newtab";
   const INTERNAL_SETTINGS = "nightshift://settings";
+  // Hidden on purpose: typing it works, but no list or suggestion mentions it.
+  const INTERNAL_MOON = "nightshift://moon";
+  const easterEggs = window.NightShiftEasterEggs;
   const internalPage = document.querySelector("#internal-page");
   const INTERNAL_PAGES = ["history", "downloads", "bookmarks", "about", "privacy", "diagnostics", "shortcuts", "plugins", "help"];
   const INTERNAL_URLS = [INTERNAL_NEW_TAB, INTERNAL_SETTINGS, ...INTERNAL_PAGES.map(page => `nightshift://${page}`)];
   const INTERNAL_TITLES = {
     [INTERNAL_NEW_TAB]: "New tab",
     [INTERNAL_SETTINGS]: "Settings",
+    [INTERNAL_MOON]: "Moon",
     ...Object.fromEntries(INTERNAL_PAGES.map(page => [`nightshift://${page}`, page[0].toUpperCase() + page.slice(1)])),
   };
   const internalTitleFor = url => INTERNAL_TITLES[url] || "New tab";
@@ -173,7 +180,7 @@
 
   const icon = `<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a15 15 0 0 1 0 18M12 3a15 15 0 0 0 0 18"/></svg>`;
   const activeTab = () => tabs.find(tab => tab.id === activeId);
-  const isInternalUrl = value => INTERNAL_URLS.includes(value);
+  const isInternalUrl = value => value === INTERNAL_MOON || INTERNAL_URLS.includes(value);
   const faviconText = (tab) => !tab.url || isInternalUrl(tab.url) ? icon : (new URL(tab.url).hostname.replace(/^www\./, "")[0] || "•").toUpperCase();
 
   function loadSearchSettings() {
@@ -744,6 +751,9 @@
       delete internalPage.dataset.renderedPage;
       pluginSettingsPanels.clear();
     }
+    // Pick the line once per visit, because render() runs for many other updates.
+    if (internalNewTab && !homeShown) heroTagline.textContent = easterEggs?.lateLine() || defaultTagline;
+    homeShown = internalNewTab;
     homeView.classList.toggle("hidden", !internalNewTab);
     pageLoading.hidden = !(current?.url && !isInternalUrl(current.url) && current.loading);
     const currentUrl = current?.url || "";
@@ -912,6 +922,7 @@
       diagnostics: ["Diagnostics", "Connection details and recent browser errors."],
       shortcuts: ["Keyboard shortcuts", "Quick ways to move around NightShift."],
       plugins: ["Plugins", "Manage plugins installed by this NightShift server."],
+      moon: ["Tonight’s moon", "Worked out on your device. Nothing was requested."],
       help: ["Help", "Quick links and guidance for using NightShift."],
     };
     const [title, description] = headings[page] || headings.help;
@@ -1119,6 +1130,8 @@
       addNote("AI usage: NightShift is developed with the help of AI coding assistants (Anthropic's Claude Code). The maintainer directs the work, and commits made with its help are credited as co-authored.");
       addRow("NightShift source", "GitHub repository", "https://github.com/NightShift-Network/NightShift-source");
       addRow("Created by palmtree890", "GitHub profile", "https://github.com/palmtree890");
+    } else if (page === "moon") {
+      easterEggs?.renderMoon(list);
     } else if (page === "privacy") {
       addNote(`History, downloads, bookmarks, shortcuts, search preferences, cloaking options, and transport preferences are stored in this browser’s local storage. ${window.NightShiftAnalytics.state() === "on" ? "NightShift also counts usage with its own Umami analytics server. You can turn that off in Settings, under Privacy & safety." : "Usage stats are off, so nothing is sent to NightShift’s analytics server."} Browsing destinations are requested through the ${window.NightShiftWisp.isStatic ? "Wisp server you chose" : "NightShift server"}, which can see destination connection details. Avoid entering sensitive information unless you trust the server operator.`);
       addNote(sessionOnly
@@ -1334,7 +1347,7 @@
     if (!input) return "";
     if (/^nightshift:\/\/[a-z]+\/?$/i.test(input)) {
       const route = input.toLowerCase().replace(/\/$/, "");
-      if (INTERNAL_URLS.includes(route)) return route;
+      if (isInternalUrl(route)) return route;
     }
     if (/^(https?:\/\/|about:)/i.test(input)) return input;
     if (/^(localhost|\d{1,3}(\.\d{1,3}){3})(:\d+)?([/?:#]|$)/i.test(input) || /^[^\s]+\.[a-z]{2,}(:\d+)?([/?:#]|$)/i.test(input)) {
@@ -2408,6 +2421,7 @@
   }
 
   loadEnabledPlugins();
+  easterEggs?.startSky(notify);
   createTab(INTERNAL_NEW_TAB);
   checkAutoCloak();
 })();

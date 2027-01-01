@@ -35,7 +35,7 @@ const read = file => fs.readFile(path.join(site, file), "utf8");
 const exists = file => fs.access(path.join(site, file)).then(() => true, () => false);
 
 test("every file the site loads is there", async () => {
-  const wanted = ["index.html", "entertainment.html", "404.html", "app.js", "sw.js", "style.css", "config.js", "analytics.js", "wisp-config.js", "wisp-connect.js",
+  const wanted = ["index.html", "entertainment.html", "404.html", "app.js", "easter-eggs.js", "sw.js", "style.css", "config.js", "analytics.js", "wisp-config.js", "wisp-connect.js",
     "scram/scramjet.js", "scram/scramjet.wasm", "controller/controller.api.js", "controller/controller.inject.js", "controller/controller.sw.js",
     "epoxy/index.js", "libcurl/index.js", ".nojekyll", "vercel.json", "render.yaml", "README.md", "SOURCE_COMMIT.txt", ".git/HEAD"];
   for (const file of wanted) assert.ok(await exists(file), file);

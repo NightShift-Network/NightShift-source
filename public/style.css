@@ -663,3 +663,22 @@ html.fullscreen-mode .toast{z-index:10001}
 .wisp-dialog{width:min(440px,calc(100% - 32px));padding:24px;border:1px solid var(--line);border-radius:12px;background:var(--panel);color:var(--text);font-family:var(--font)}.wisp-dialog::backdrop{background:#080908c9}.wisp-dialog h2{margin:0 0 8px;font-size:20px;letter-spacing:-.02em}.wisp-dialog p{line-height:1.5}.wisp-dialog [hidden]{display:none}.wisp-dialog .settings-actions{position:static;margin-top:16px;padding:0;border:0;background:none}#wisp-text{margin:0 0 16px;color:var(--soft);font-size:14px}.wisp-host{padding:10px 12px;border:1px solid var(--line);border-radius:8px;font:13px var(--mono);overflow-wrap:anywhere}.wisp-dialog .wisp-error{margin:10px 0 0;color:#ff9b8f;font-size:13px}.wisp-error:empty{display:none}
 .wisp-dialog a{color:var(--lime)}
 .edition-home{display:none}@media(max-width:700px){.topbar .edition{display:none}.edition-home:not([hidden]){display:inline-block;margin-top:10px}}
+
+/* Easter eggs (easter-eggs.js) */
+.brand{user-select:none;-webkit-user-select:none}
+.home-view.starry{background:transparent}
+.night-sky{position:absolute;inset:0;overflow:hidden;background:linear-gradient(#0a0e18,#10161a 60%,#101110);animation:night-sky-in 1.6s ease-out}
+.night-sky[hidden],.home-view.hidden~.night-sky{display:none}
+.night-sky i{position:absolute;border-radius:50%;background:#eef3e6;opacity:.75;animation:star-twinkle 4s ease-in-out infinite}
+.night-sky b{position:absolute;top:12%;left:70%;width:110px;height:1px;background:linear-gradient(90deg,#eef3e6,transparent);opacity:0;animation:shooting-star 13s linear infinite}
+@keyframes night-sky-in{from{opacity:0}}
+@keyframes star-twinkle{50%{opacity:.2}}
+@keyframes shooting-star{0%,94%{opacity:0;transform:rotate(-28deg)}95%{opacity:.9}100%{opacity:0;transform:rotate(-28deg) translateX(-420px)}}
+@media(prefers-reduced-motion:reduce){.night-sky,.night-sky i,.night-sky b{animation:none}}
+.moon{display:grid;justify-items:center;gap:8px;padding:22px 0;text-align:center}
+.moon svg{width:min(230px,42vw);margin-bottom:12px;filter:drop-shadow(0 0 26px #e9ece61f)}
+.moon circle{fill:#1d211d}
+.moon path{fill:#e6e9dc}
+.moon strong{color:#edf0e9;font-size:22px;font-weight:500;letter-spacing:-.03em}
+.moon p{margin:0;color:var(--soft);font-size:13px}
+.moon small{color:var(--muted);font-size:11px}
