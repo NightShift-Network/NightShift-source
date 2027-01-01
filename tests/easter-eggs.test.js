@@ -5,8 +5,10 @@ import vm from "node:vm";
 
 const read = file => readFileSync(new URL(`../public/${file}`, import.meta.url), "utf8");
 const window = {};
-vm.runInNewContext(read("easter-eggs.js"), { window });
-const { moonPhase, moonPath, lateLine, sevenClicks } = window.NightShiftEasterEggs;
+const store = new Map();
+const localStorage = { getItem: key => store.get(key) ?? null, setItem: (key, value) => store.set(key, value) };
+vm.runInNewContext(read("easter-eggs.js"), { window, localStorage });
+const { moonPhase, moonPath, lateLine, sevenClicks, skyEvent, discover } = window.NightShiftEasterEggs;
 
 test("the moon matches known dates", () => {
   const known = [
@@ -60,8 +62,28 @@ test("it takes seven quick clicks", () => {
   assert.equal(done, 1);
 });
 
-test("the moon page stays secret", () => {
-  assert.doesNotMatch(read("index.html"), /nightshift:\/\/moon/);
+test("special nights", () => {
+  const kind = (year, month, day) => skyEvent(new Date(year, month - 1, day, 22))?.kind;
+  assert.equal(kind(2026, 12, 31), "fireworks");
+  assert.equal(kind(2027, 1, 1), "fireworks");
+  assert.equal(kind(2027, 1, 2), undefined);
+  assert.equal(kind(2026, 8, 12), "meteors");
+  assert.equal(kind(2026, 12, 14), "meteors");
+  assert.equal(kind(2026, 3, 3), "full-moon");
+  assert.equal(kind(2026, 3, 12), undefined);
+});
+
+test("each secret is announced once, and damaged data is ignored", () => {
+  store.set("nightshift-secrets", "{broken");
+  assert.match(discover("moon"), /^Secret 1 of 5 found/);
+  assert.equal(discover("moon"), "");
+  assert.match(discover("wish"), /^Secret 2 of 5 found/);
+  store.set("nightshift-secrets", '["nope","moon"]');
+  assert.match(discover("stars"), /^Secret 2 of 5 found/);
+});
+
+test("the secret pages stay secret", () => {
+  assert.doesNotMatch(read("index.html"), /nightshift:\/\/(moon|secrets)/);
   const [, listed] = read("app.js").match(/const INTERNAL_PAGES = \[(.*)\];/);
-  assert.doesNotMatch(listed, /moon/);
+  assert.doesNotMatch(listed, /moon|secrets/);
 });

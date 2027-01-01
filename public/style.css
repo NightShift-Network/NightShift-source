@@ -669,12 +669,15 @@ html.fullscreen-mode .toast{z-index:10001}
 .home-view.starry{background:transparent}
 .night-sky{position:absolute;inset:0;overflow:hidden;background:linear-gradient(#0a0e18,#10161a 60%,#101110);animation:night-sky-in 1.6s ease-out}
 .night-sky[hidden],.home-view.hidden~.night-sky{display:none}
-.night-sky i{position:absolute;border-radius:50%;background:#eef3e6;opacity:.75;animation:star-twinkle 4s ease-in-out infinite}
-.night-sky b{position:absolute;top:12%;left:70%;width:110px;height:1px;background:linear-gradient(90deg,#eef3e6,transparent);opacity:0;animation:shooting-star 13s linear infinite}
+.night-sky .star{position:absolute;border-radius:50%;background:#eef3e6;opacity:.75;animation:star-twinkle 4s ease-in-out infinite}
+.night-sky .shooting-star{position:absolute;width:110px;height:2px;border-radius:2px;background:linear-gradient(90deg,#eef3e6,transparent);opacity:0;animation:shooting-star 14s linear infinite backwards}
+.night-sky .sky-moon{position:absolute;top:8%;right:8%;width:clamp(50px,9vw,96px);aspect-ratio:1;border-radius:50%;background:#e6e9dc;box-shadow:0 0 50px #e9ece64d}
+.night-sky .firework{position:absolute;width:3px;height:3px;border-radius:50%;opacity:0;animation:firework 6.5s ease-out infinite backwards}
 @keyframes night-sky-in{from{opacity:0}}
 @keyframes star-twinkle{50%{opacity:.2}}
-@keyframes shooting-star{0%,94%{opacity:0;transform:rotate(-28deg)}95%{opacity:.9}100%{opacity:0;transform:rotate(-28deg) translateX(-420px)}}
-@media(prefers-reduced-motion:reduce){.night-sky,.night-sky i,.night-sky b{animation:none}}
+@keyframes shooting-star{0%,84%{opacity:0;transform:rotate(-28deg)}87%{opacity:.95}96%{opacity:.8}100%{opacity:0;transform:rotate(-28deg) translateX(-420px)}}
+@keyframes firework{0%{opacity:0;transform:scale(.05)}4%{opacity:.9}22%{opacity:.6;transform:scale(1)}34%,100%{opacity:0;transform:scale(1.08) translateY(14px)}}
+@media(prefers-reduced-motion:reduce){.night-sky,.night-sky *{animation:none!important}.night-sky .shooting-star{opacity:.7;transform:rotate(-28deg)}.night-sky .firework{opacity:.5}}
 .moon{display:grid;justify-items:center;gap:8px;padding:22px 0;text-align:center}
 .moon svg{width:min(230px,42vw);margin-bottom:12px;filter:drop-shadow(0 0 26px #e9ece61f)}
 .moon circle{fill:#1d211d}
@@ -682,3 +685,6 @@ html.fullscreen-mode .toast{z-index:10001}
 .moon strong{color:#edf0e9;font-size:22px;font-weight:500;letter-spacing:-.03em}
 .moon p{margin:0;color:var(--soft);font-size:13px}
 .moon small{color:var(--muted);font-size:11px}
+.secret-star{color:#3d443a;font-size:20px;line-height:1}
+.secret.found .secret-star{color:var(--lime);text-shadow:0 0 12px #b9f37c88}
+.secret:not(.found) strong{color:#81887e}

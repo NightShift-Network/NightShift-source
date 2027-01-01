@@ -3,9 +3,10 @@
 (() => {
   const DAY = 86_400_000;
   const HOUR = 3_600_000;
-  const DEGREES_PER_DAY = 12.19; // how fast the moon pulls ahead of the sun
   const SKY_KEY = "nightshift-night-sky";
+  const FOUND_KEY = "nightshift-secrets";
   const LATE_LINES = ["Night shift's on.", "Still up? Same.", "The quiet hours.", "Nobody here but us and the moon."];
+  const WISHES = ["Someone will finally fix that bug.", "A good song is about to find you.", "The next page will load on the first try.", "You will find the tab you were looking for.", "Tomorrow starts slower than you think.", "Something you lost is in the last place you’d look.", "A snack is closer than you think.", "Your battery will last just long enough."];
   const sin = degrees => Math.sin(degrees * Math.PI / 180);
   const turn = degrees => ((degrees % 360) + 360) % 360;
 
@@ -23,9 +24,10 @@
   function moonPhase(time = Date.now()) {
     const angle = moonAngle(time);
     const names = ["New moon", "Waxing crescent", "First quarter", "Waxing gibbous", "Full moon", "Waning gibbous", "Last quarter", "Waning crescent"];
-    // New, full and the quarters are moments, so name them for about a day.
+    // New, full and the quarters are moments, so name them for about 18 hours
+    // either side (the angle grows 12 degrees a day). That covers the whole night.
     const quarter = Math.round(angle / 90);
-    const close = Math.abs(angle - quarter * 90) <= DEGREES_PER_DAY / 2;
+    const close = Math.abs(angle - quarter * 90) <= 9.5;
     const name = names[close ? (quarter % 4) * 2 : Math.floor(angle / 90) * 2 + 1];
     let nextFull = time;
     while (!(moonAngle(nextFull) < 180 && moonAngle(nextFull + HOUR) >= 180)) nextFull += HOUR;
@@ -70,40 +72,145 @@
     };
   }
 
-  function showSky(on) {
-    const sky = document.querySelector("#night-sky");
-    if (on && !sky.childElementCount) {
-      for (let index = 0; index < 90; index++) {
-        const star = document.createElement("i");
-        const size = 1 + Math.random() * 1.8;
-        star.style.cssText = `left:${Math.random() * 100}%;top:${Math.random() * 100}%;width:${size}px;height:${size}px;animation-duration:${2.5 + Math.random() * 4}s;animation-delay:${-Math.random() * 6}s`;
-        sky.append(star);
-      }
-      const shooting = document.createElement("b");
-      shooting.addEventListener("animationiteration", () => {
-        shooting.style.left = `${25 + Math.random() * 65}%`;
-        shooting.style.top = `${Math.random() * 35}%`;
-      });
-      sky.append(shooting);
+  // Nights when the sky looks different, by local month and day.
+  const METEORS = [["Quadrantid", 1, 3, 4], ["Lyrid", 4, 21, 23], ["Perseid", 8, 11, 13], ["Orionid", 10, 20, 22], ["Geminid", 12, 13, 14]];
+  function skyEvent(date = new Date()) {
+    const month = date.getMonth() + 1;
+    const day = date.getDate();
+    if ((month === 12 && day === 31) || (month === 1 && day === 1)) return { kind: "fireworks", text: "Happy New Year!" };
+    const shower = METEORS.find(([, when, first, last]) => month === when && day >= first && day <= last);
+    if (shower) return { kind: "meteors", text: `The ${shower[0]} meteors are out tonight.` };
+    if (moonPhase(date.getTime()).name === "Full moon") return { kind: "full-moon", text: "It’s a full moon tonight." };
+    return null;
+  }
+
+  // The secrets people can collect: name, what it is, and a hint until found.
+  const SECRETS = {
+    stars: ["Night sky", "Seven quick clicks on the logo bring out the stars.", "The moon up in the corner likes attention. Lots of it."],
+    moon: ["Tonight’s moon", "nightshift://moon shows the real moon.", "Some pages aren’t on any list. Try naming what’s in our logo."],
+    wish: ["Make a wish", "You caught a shooting star.", "When the stars are out, be quick."],
+    late: ["Night shift", "You were here between midnight and 5 AM.", "Some words only show up when most people are asleep."],
+    event: ["Special night", "You saw the sky on a full moon, a meteor shower or New Year’s.", "The sky isn’t the same every night. Check a calendar."],
+  };
+
+  function foundSecrets() {
+    try {
+      const saved = JSON.parse(localStorage.getItem(FOUND_KEY) || "[]");
+      return Object.keys(SECRETS).filter(id => saved.includes(id));
+    } catch { return []; }
+  }
+
+  // Saves a secret and returns what to tell the person, or "" if it isn't new.
+  function discover(id) {
+    const found = foundSecrets();
+    if (found.includes(id)) return "";
+    try { localStorage.setItem(FOUND_KEY, JSON.stringify([...found, id])); } catch { return ""; }
+    return `Secret ${found.length + 1} of ${Object.keys(SECRETS).length} found. See nightshift://secrets`;
+  }
+
+  function renderSecrets(container) {
+    const found = foundSecrets();
+    const total = Object.keys(SECRETS).length;
+    const count = document.createElement("p");
+    count.className = "internal-note";
+    count.textContent = found.length === total ? "You found them all. Go get some sleep." : `${found.length} of ${total} found.`;
+    container.append(count);
+    for (const [id, [name, about, hint]] of Object.entries(SECRETS)) {
+      const known = found.includes(id);
+      const row = document.createElement("article");
+      row.className = `internal-row secret${known ? " found" : ""}`;
+      row.innerHTML = '<span class="secret-star" aria-hidden="true">✦</span><div class="internal-row-copy"><strong></strong><small></small></div>';
+      row.querySelector("strong").textContent = known ? name : "Not found yet";
+      row.querySelector("small").textContent = known ? about : hint;
+      container.append(row);
     }
+  }
+
+  const add = (parent, tag, className, style = "") => {
+    const element = document.createElement(tag);
+    element.className = className;
+    element.style.cssText = style;
+    parent.append(element);
+    return element;
+  };
+
+  function showSky(on, event) {
+    const sky = document.querySelector("#night-sky");
+    sky.replaceChildren();
     sky.hidden = !on;
     document.querySelector("#home-view").classList.toggle("starry", on);
+    if (!on) return;
+    const random = (from, to) => from + Math.random() * (to - from);
+    for (let index = 0; index < 90; index++) {
+      const size = random(1, 2.8);
+      add(sky, "i", "star", `left:${random(0, 100)}%;top:${random(0, 100)}%;width:${size}px;height:${size}px;animation-duration:${random(2.5, 6.5)}s;animation-delay:${-random(0, 6)}s`);
+    }
+    if (event?.kind === "full-moon") add(sky, "i", "sky-moon");
+    if (event?.kind === "fireworks") {
+      const colors = ["#b9f37c", "#ffd479", "#8fd3ff", "#ff9fb0"];
+      for (let index = 0; index < 5; index++) {
+        const sparks = Array.from({ length: 24 }, (_, spark) => {
+          const radius = spark % 2 ? 70 : 42;
+          const angle = spark * 15 * Math.PI / 180;
+          return `${(Math.cos(angle) * radius).toFixed(1)}px ${(Math.sin(angle) * radius).toFixed(1)}px ${colors[(index + spark % 2) % colors.length]}`;
+        }).join(",");
+        add(sky, "i", "firework", `left:${10 + index * 20}%;top:${random(12, 45)}%;box-shadow:${sparks};animation-delay:${index * 1.3}s`);
+      }
+    }
+    const meteors = event?.kind === "meteors" ? 6 : 1;
+    for (let index = 0; index < meteors; index++) {
+      const place = () => `left:${random(25, 90)}%;top:${random(0, 40)}%;animation-delay:${index * 2.3}s`;
+      const shooting = add(sky, "b", "shooting-star", place());
+      shooting.addEventListener("animationiteration", () => { shooting.style.cssText = place(); });
+    }
+  }
+
+  // The stars sit behind the page, so look for one under the pointer.
+  function catchStar(x, y) {
+    const near = 30;
+    const star = [...document.querySelectorAll("#night-sky .shooting-star")].find(item => {
+      const box = item.getBoundingClientRect();
+      return Number(getComputedStyle(item).opacity) > 0.1 && x > box.left - near && x < box.right + near && y > box.top - near && y < box.bottom + near;
+    });
+    if (star) star.style.visibility = "hidden"; // until its next flight
+    return Boolean(star);
   }
 
   function startSky(notify) {
+    const home = document.querySelector("#home-view");
     let on = false;
     try { on = localStorage.getItem(SKY_KEY) === "on"; } catch {}
-    showSky(on);
+    const open = event => {
+      showSky(true, event);
+      const stars = discover("stars");
+      return (event && discover("event")) || stars;
+    };
+    if (on) {
+      const news = open(skyEvent());
+      if (news) notify(news, 5000);
+    }
     const click = sevenClicks(() => {
       on = !on;
-      showSky(on);
       try { on ? localStorage.setItem(SKY_KEY, "on") : localStorage.removeItem(SKY_KEY); } catch {}
-      notify(on ? "The stars came out." : "Good night, stars.");
+      if (!on) {
+        showSky(false);
+        notify("Good night, stars.");
+        return;
+      }
+      const event = skyEvent();
+      const news = open(event);
+      notify([event?.text || "The stars came out.", news].filter(Boolean).join(" "), news ? 5000 : 3000);
     });
     document.querySelector(".brand").addEventListener("click", () => {
-      if (!document.querySelector("#home-view").classList.contains("hidden")) click();
+      if (!home.classList.contains("hidden")) click();
+    });
+    home.addEventListener("pointerdown", event => {
+      if (!on || event.target.closest("a, button, form") || !catchStar(event.clientX, event.clientY)) return;
+      home.querySelector(".hero-tagline").textContent = WISHES[Math.floor(Math.random() * WISHES.length)];
+      const news = discover("wish");
+      notify(["You caught a star.", news].filter(Boolean).join(" "), news ? 5000 : 2300);
     });
   }
 
-  window.NightShiftEasterEggs = { moonPhase, moonPath, renderMoon, lateLine, sevenClicks, startSky };
+  window.NightShiftEasterEggs = { moonPhase, moonPath, renderMoon, lateLine, sevenClicks, skyEvent, discover, renderSecrets, startSky };
 })();
