@@ -1312,6 +1312,28 @@ if [[ -z "$CERT_NAME" ]]; then
   CERT_NAME="$PRIMARY_DOMAIN"
 fi
 
+# Ubuntu packages Docker with Compose v2. Debian does not, so there it comes from
+# Docker's own package repository. An existing Docker is kept.
+install_docker() {
+  local packages=()
+  if grep -q '^ID=ubuntu$' /etc/os-release; then
+    command -v docker >/dev/null 2>&1 || packages+=(docker.io)
+    docker compose version >/dev/null 2>&1 || packages+=(docker-compose-v2)
+  else
+    command -v docker >/dev/null 2>&1 || packages+=(docker-ce docker-ce-cli containerd.io docker-buildx-plugin)
+    docker compose version >/dev/null 2>&1 || packages+=(docker-compose-plugin)
+    if [[ ${#packages[@]} -gt 0 ]] && ! grep -rqs 'download.docker.com/linux/debian' /etc/apt/sources.list /etc/apt/sources.list.d; then
+      install -d -m 755 /etc/apt/keyrings
+      curl -fsSL https://download.docker.com/linux/debian/gpg -o /etc/apt/keyrings/nightshift-docker.asc
+      chmod 644 /etc/apt/keyrings/nightshift-docker.asc
+      printf 'deb [arch=%s signed-by=/etc/apt/keyrings/nightshift-docker.asc] https://download.docker.com/linux/debian %s stable\n' \
+        "$(dpkg --print-architecture)" "$(. /etc/os-release && printf '%s' "$VERSION_CODENAME")" > /etc/apt/sources.list.d/nightshift-docker.list
+      apt-get update
+    fi
+  fi
+  [[ ${#packages[@]} -eq 0 ]] || apt-get install -y "${packages[@]}"
+}
+
 if ! command -v apt-get >/dev/null || ! grep -qE '^ID=(ubuntu|debian)$' /etc/os-release; then
   echo "Automatic package installation currently supports Debian and Ubuntu." >&2
   exit 1
@@ -1320,11 +1342,7 @@ fi
 export DEBIAN_FRONTEND=noninteractive
 apt-get update
 apt-get install -y ca-certificates curl nginx certbot python3-certbot-nginx openssl
-if ! command -v docker >/dev/null 2>&1; then
-  apt-get install -y docker.io docker-compose-v2
-elif ! docker compose version >/dev/null 2>&1; then
-  apt-get install -y docker-compose-v2
-fi
+install_docker
 
 systemctl enable --now docker nginx
 docker compose version >/dev/null
