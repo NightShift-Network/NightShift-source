@@ -6,6 +6,7 @@ import { scramjetPath } from "@mercuryworkshop/scramjet/path";
 import { server as wisp } from "@mercuryworkshop/wisp-js/server";
 import { createAuth } from "./auth.js";
 import { listPlugins } from "./plugins.js";
+import { createDns } from "./dns.js";
 import { parseTorSocks, torRoutingRequested, createOnionDnsMethod, createOnionTCPSocketClass } from "./onion.js";
 
 const require = createRequire(import.meta.url);
@@ -102,25 +103,21 @@ server.on("upgrade", (req, socket, head) => {
   wisp.routeRequest(req, socket, head, { ...connOptions });
 });
 
-// Destination connections use public DNS so local resolver issues and
-// filtering cannot break sites, prefer IPv4 answers for reachability, and
-// cache lookups longer.
-const wispDnsServers = (process.env.WISP_DNS_SERVERS || "1.1.1.1,1.0.0.1")
-  .split(",")
-  .map(value => value.trim())
-  .filter(Boolean);
+// Destination names are looked up with encrypted DNS, so local resolver issues
+// and filtering cannot break sites and the network cannot read the lookups.
+// See dns.js.
+const dns = createDns(process.env.WISP_DNS_SERVERS, {
+  onChange: text => console.error(text || "Encrypted DNS is working again."),
+});
+void dns.lookup("example.com").catch(() => {}); // reports a blocked network right away
+wisp.options.dns_method = dns.lookup;
 if (torSocks) {
-  // A custom resolver lets .onion names skip DNS (which would otherwise fail
-  // the stream before the SOCKS socket runs) while preserving IPv4-first
-  // resolution over the configured servers for every other host.
-  wisp.options.dns_method = createOnionDnsMethod(wispDnsServers);
+  // .onion names must skip DNS, which would otherwise fail the stream before
+  // the SOCKS socket runs.
+  wisp.options.dns_method = createOnionDnsMethod(dns.lookup);
   console.log(`Onion routing enabled via Tor SOCKS at ${torSocks.host}:${torSocks.port}`);
-} else {
-  wisp.options.dns_method = "resolve";
-  if (wispDnsServers.length > 0) wisp.options.dns_servers = wispDnsServers;
-  wisp.options.dns_result_order = "ipv4first";
 }
-wisp.options.dns_ttl = 3600;
+wisp.options.dns_ttl = 60; // wisp-js remembers failed lookups this long too
 
 const port = Number(process.env.PORT || 3000);
 server.listen(port, () => console.log(`Nightshift is ready at http://localhost:${port}`));

@@ -1,5 +1,4 @@
 import net from "node:net";
-import { Resolver } from "node:dns/promises";
 
 // Onion-only Tor routing for the Wisp server.
 //
@@ -49,24 +48,10 @@ export function parseTorSocks(value) {
 }
 
 // A resolver that short-circuits .onion names (returning them unchanged so the
-// Wisp stream is not killed by a failing lookup) and otherwise resolves over
-// the configured DNS servers, preferring IPv4 like the default server setup.
-export function createOnionDnsMethod(dnsServers) {
-  let resolver = null;
-  return async (hostname) => {
-    if (isOnionHost(hostname)) return hostname.replace(/\.$/, "");
-    if (!resolver) {
-      resolver = new Resolver();
-      if (dnsServers && dnsServers.length) resolver.setServers(dnsServers);
-    }
-    try {
-      const v4 = await resolver.resolve4(hostname);
-      if (v4 && v4[0]) return v4[0];
-    } catch {}
-    const v6 = await resolver.resolve6(hostname);
-    if (v6 && v6[0]) return v6[0];
-    throw new Error(`Could not resolve ${hostname}`);
-  };
+// Wisp stream is not killed by a failing lookup) and passes every other name to
+// the normal lookup.
+export function createOnionDnsMethod(lookup) {
+  return async (hostname) => isOnionHost(hostname) ? hostname.replace(/\.$/, "") : lookup(hostname);
 }
 
 // Minimal byte-chunk queue matching the interface wisp-js expects from a socket
