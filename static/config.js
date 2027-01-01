@@ -4,5 +4,6 @@ window.NIGHTSHIFT_STATIC = {
   wisp: "",
 };
 
-// Change true to false to turn off anonymous usage stats for every visitor.
-window.NIGHTSHIFT_ANALYTICS = true;
+// Change false to true to share anonymous usage stats and help improve
+// NightShift. Each visitor can still turn them off in Settings.
+window.NIGHTSHIFT_ANALYTICS = false;

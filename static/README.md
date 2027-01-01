@@ -51,10 +51,10 @@ Before you set one:
 
 ## Usage stats
 
-NightShift counts visits with its own Umami analytics server. Visitors can turn this off in **Settings > Privacy & safety**, and it stays off in browsers that send Do Not Track or Global Privacy Control. To turn it off for everyone, change the last line of `config.js`:
+Anonymous usage stats are off by default. You can turn them on to help improve NightShift: visits are then counted by NightShift's own Umami analytics server. The stats include your site's domain name. Visitors can still turn this off in **Settings > Privacy & safety**, and it stays off in browsers that send Do Not Track or Global Privacy Control. To turn it on, change the last line of `config.js`:
 
 ```js
-window.NIGHTSHIFT_ANALYTICS = false;
+window.NIGHTSHIFT_ANALYTICS = true;
 ```
 
 When it is off, the analytics script is never loaded.

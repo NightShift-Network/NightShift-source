@@ -27,7 +27,7 @@ cd NightShift-proxy
 sudo ./setup.sh
 ```
 
-The installer prompts for the domain and email. Or provide them directly (multiple hostnames can be space separated):
+The installer prompts for the domain and email, and asks whether to share anonymous usage stats (off unless you say yes). Or provide them directly (multiple hostnames can be space separated):
 
 ```sh
 sudo ./setup.sh --domain nightshift.example.com www.example.com --email you@example.com
@@ -63,17 +63,17 @@ sudo ./setup.sh --disable-blocked-page  # back to the normal sign-in page
 
 ### Usage stats
 
-NightShift counts visits with its own Umami analytics server. Each person can turn this off in **Settings → Privacy & safety**, and it stays off in browsers that send Do Not Track or Global Privacy Control. When it is off, the analytics script is never loaded.
+Anonymous usage stats are off by default. You can turn them on to help improve NightShift: visits to your server are then counted by NightShift's own Umami analytics server. The stats include your site's domain name. Each person can still turn this off in **Settings → Privacy & safety**, and it stays off in browsers that send Do Not Track or Global Privacy Control. When it is off, the analytics script is never loaded.
 
-To turn it off for everyone on your server:
+Guided setup asks about this. You can also choose with a flag:
 
 ```sh
-sudo ./setup.sh --domain example.com --email you@example.com --no-analytics   # at install time
-sudo ./setup.sh --disable-analytics   # on a running install
-sudo ./setup.sh --enable-analytics    # allow it again
+sudo ./setup.sh --domain example.com --email you@example.com --analytics   # at install time
+sudo ./setup.sh --enable-analytics    # on a running install
+sudo ./setup.sh --disable-analytics   # turn it off again
 ```
 
-The `--interactive` wizard asks too. For Node.js, set `NIGHTSHIFT_ANALYTICS=off` in the environment before `npm start`.
+For Node.js, set `NIGHTSHIFT_ANALYTICS=on` in the environment before `npm start`.
 
 ### Tor onion sites
 

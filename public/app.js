@@ -1757,7 +1757,7 @@
   const ANALYTICS_HELP = {
     on: "Sends page visits and basic browser details to NightShift's own Umami server, to count how many people use it. Turning this off reloads NightShift.",
     off: "Usage stats are off. Nothing is sent.",
-    owner: "The owner of this site has turned usage stats off. Nothing is sent.",
+    owner: "The owner of this site hasn't turned on usage stats. Nothing is sent.",
     browser: "Your browser asks sites not to track you, so usage stats are off. Nothing is sent.",
     storage: "This browser blocks saved settings, so usage stats are off. Nothing is sent.",
   };

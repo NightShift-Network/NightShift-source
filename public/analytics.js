@@ -1,17 +1,17 @@
-// Loads Umami usage stats, unless the site owner, this person or their browser
-// has turned them off. When they are off, nothing is requested from Umami. The
-// owner's choice is window.NIGHTSHIFT_ANALYTICS, set by the static edition's
-// config.js or added by server.js.
+// Loads Umami usage stats only if the site owner has turned them on, and neither
+// this person nor their browser has turned them off. When they are off, nothing
+// is requested from Umami. The owner's choice is window.NIGHTSHIFT_ANALYTICS,
+// set by the static edition's config.js or added by server.js.
 (() => {
   const KEY = "nightshift-analytics";
   const SCRIPT = "https://umami.palmtree.technology/script.js";
   const WEBSITE_ID = "7505e3a6-2dac-4e12-b4b8-9b9c7d1c5eb4";
   let loaded = false;
 
-  // "on", "off" (this person's choice), or who else turned it off: "owner",
-  // "browser" (a privacy signal) or "storage" (a choice could not be saved).
+  // "on", "off" (this person's choice), or why else it is off: "owner" (not
+  // turned on for this site), "browser" (a privacy signal) or "storage" (a choice could not be saved).
   function state() {
-    if (window.NIGHTSHIFT_ANALYTICS === false) return "owner";
+    if (window.NIGHTSHIFT_ANALYTICS !== true) return "owner";
     const { doNotTrack, globalPrivacyControl } = window.navigator;
     if (globalPrivacyControl === true || doNotTrack === "1") return "browser";
     try {

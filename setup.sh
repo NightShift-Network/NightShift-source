@@ -119,11 +119,11 @@ read_saved_analytics() {
   [[ -f $ENV_FILE ]] && sed -n 's/^NIGHTSHIFT_ANALYTICS=//p' "$ENV_FILE" | tail -n 1
 }
 
-# The usage stats setting after this run: "on" unless turned off. Accepts the
+# The usage stats setting after this run: "off" unless turned on. Accepts the
 # same words as server.js, in case the env file was edited by hand.
 analytics_setting() {
   local value="${ANALYTICS_CHOICE:-$(read_saved_analytics || true)}"
-  case "${value,,}" in off|false|no|0) echo off ;; *) echo on ;; esac
+  case "${value,,}" in on|true|yes|1) echo on ;; *) echo off ;; esac
 }
 
 # Saves the usage stats choice; without one, the env file is left alone.
@@ -281,9 +281,9 @@ Options:
   --no-blocked-page       Send signed-out visitors straight to the sign-in page (default)
   --enable-blocked-page   Turn the blocked screen on for a running install (no other changes)
   --disable-blocked-page  Turn the blocked screen off for a running install
-  --analytics             Allow anonymous usage stats; each person can still turn them off (default)
-  --no-analytics          Turn usage stats off for everyone who uses this server
-  --enable-analytics      Allow usage stats on a running install (no other changes)
+  --analytics             Share anonymous usage stats; each person can still turn them off
+  --no-analytics          Keep usage stats off for everyone who uses this server (default)
+  --enable-analytics      Turn usage stats on for a running install (no other changes)
   --disable-analytics     Turn usage stats off on a running install
   --start                 Start the container
   --stop                  Stop the container
@@ -820,10 +820,14 @@ interactive_setup() {
     echo ""
   fi
 
-  if [[ -z $ANALYTICS_CHOICE && $INTERACTIVE == yes ]]; then
-    local want_analytics=""
-    read -r -p "Share anonymous usage stats with NightShift's developer? Currently $(analytics_setting). [y/n, Enter keeps]: " want_analytics </dev/tty || exit 1
-    case "$want_analytics" in y|Y|yes) ANALYTICS_CHOICE="on" ;; n|N|no) ANALYTICS_CHOICE="off" ;; esac
+  # Asked in every guided setup, because stats stay off without a yes.
+  if [[ -z $ANALYTICS_CHOICE ]]; then
+    local want_analytics="" analytics_hint="[y/N]"
+    [[ -z "$(read_saved_analytics || true)" ]] || analytics_hint="Currently $(analytics_setting). [y/n, Enter keeps]"
+    echo "Usage stats count page visits and basic browser details, and include this server's domain name."
+    echo "Each person can turn them off in Settings."
+    read -r -p "Share anonymous usage stats to help improve NightShift? $analytics_hint: " want_analytics </dev/tty || exit 1
+    case "${want_analytics,,}" in y|yes) ANALYTICS_CHOICE="on" ;; n|no) ANALYTICS_CHOICE="off" ;; *) ANALYTICS_CHOICE="$(analytics_setting)" ;; esac
     echo ""
   fi
 

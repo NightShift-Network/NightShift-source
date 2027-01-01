@@ -78,7 +78,7 @@ For management after setup, use \`sudo ./setup.sh --start\`, \`--stop\`, \`--res
 
 ## Usage stats
 
-NightShift counts visits with its own Umami analytics server. Each person can turn this off in **Settings > Privacy & safety**, and it stays off in browsers that send Do Not Track or Global Privacy Control. To turn it off for everyone on your server, install with \`--no-analytics\`, or run \`sudo ./setup.sh --disable-analytics\` on a running install. For Node.js or Docker Compose, set \`NIGHTSHIFT_ANALYTICS=off\` in the environment.
+Anonymous usage stats are off by default, and guided setup asks whether to turn them on to help improve NightShift. When they are on, visits are counted by NightShift's own Umami analytics server. The stats include your site's domain name. Each person can still turn this off in **Settings > Privacy & safety**, and it stays off in browsers that send Do Not Track or Global Privacy Control. To turn it on without the question, install with \`--analytics\`, or run \`sudo ./setup.sh --enable-analytics\` on a running install; \`--disable-analytics\` turns it off again. For Node.js or Docker Compose, set \`NIGHTSHIFT_ANALYTICS=on\` in the environment.
 
 ## Run with Node.js
 

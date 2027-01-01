@@ -60,8 +60,8 @@ app.post("/api/suggest", express.json({ limit: "2kb" }), async (req, res) => {
     res.json({ suggestions: [] });
   }
 });
-if (/^(off|false|no|0)$/i.test(process.env.NIGHTSHIFT_ANALYTICS?.trim())) {
-  const script = `window.NIGHTSHIFT_ANALYTICS = false;\n${readFileSync("public/analytics.js", "utf8")}`;
+if (/^(on|true|yes|1)$/i.test(process.env.NIGHTSHIFT_ANALYTICS?.trim())) {
+  const script = `window.NIGHTSHIFT_ANALYTICS = true;\n${readFileSync("public/analytics.js", "utf8")}`;
   app.get("/analytics.js", (req, res) => res.type("js").set("Cache-Control", "no-cache").send(script));
 }
 app.use(express.static("public"));

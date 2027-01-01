@@ -58,7 +58,7 @@ test("server-only and stale files are left out", async () => {
 });
 
 test("settings load before anything that depends on them", async () => {
-  assert.match(await read("config.js"), /window\.NIGHTSHIFT_ANALYTICS = true;/);
+  assert.match(await read("config.js"), /window\.NIGHTSHIFT_ANALYTICS = false;/);
   assert.match(await read("config.js"), /window\.NIGHTSHIFT_STATIC = \{\s*wisp: "",?\s*\};/);
   for (const page of ["index.html", "entertainment.html"]) {
     const html = await read(page);

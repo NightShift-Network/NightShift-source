@@ -5,7 +5,7 @@ import vm from "node:vm";
 
 const source = readFileSync(new URL("../public/analytics.js", import.meta.url), "utf8");
 
-function load({ owner, navigator = {}, saved, blockedStorage = false } = {}) {
+function load({ owner = true, navigator = {}, saved, blockedStorage = false } = {}) {
   const store = new Map(saved ? [["nightshift-analytics", saved]] : []);
   const scripts = [];
   const blocked = () => { throw new Error("storage is blocked"); };
@@ -15,16 +15,22 @@ function load({ owner, navigator = {}, saved, blockedStorage = false } = {}) {
     document: { createElement: () => ({ dataset: {} }), head: { append: script => scripts.push(script.src) } },
   };
   window.window = window;
-  if (owner !== undefined) window.NIGHTSHIFT_ANALYTICS = owner;
+  if (owner !== null) window.NIGHTSHIFT_ANALYTICS = owner;
   vm.runInNewContext(source, window);
   return { analytics: window.NightShiftAnalytics, scripts };
 }
 
-test("stats load by default", () => {
-  for (const owner of [undefined, true]) {
-    const { analytics, scripts } = load({ owner });
-    assert.equal(analytics.state(), "on");
-    assert.deepEqual(scripts, ["https://umami.palmtree.technology/script.js"]);
+test("stats load once the owner has turned them on", () => {
+  const { analytics, scripts } = load();
+  assert.equal(analytics.state(), "on");
+  assert.deepEqual(scripts, ["https://umami.palmtree.technology/script.js"]);
+});
+
+test("stats stay off unless the owner has turned them on", () => {
+  for (const owner of [null, false, "", "off", "true", 1]) {
+    const { analytics, scripts } = load({ owner, saved: "on" });
+    assert.equal(analytics.state(), "owner");
+    assert.deepEqual(scripts, []);
   }
 });
 
