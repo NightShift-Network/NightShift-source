@@ -688,3 +688,8 @@ html.fullscreen-mode .toast{z-index:10001}
 .secret-star{color:#3d443a;font-size:20px;line-height:1}
 .secret.found .secret-star{color:var(--lime);text-shadow:0 0 12px #b9f37c88}
 .secret:not(.found) strong{color:#81887e}
+
+.update-notice{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:6px 14px;margin:14px auto 0;padding:10px 14px;border:1px solid #47553b;border-radius:9px;background:#1b2017;color:#d5dbcf;font-size:13px;line-height:1.5}
+.update-notice[hidden]{display:none}
+.update-notice a{color:var(--lime)}
+.update-notice button{min-height:28px;padding:0;border:0;background:none;color:var(--soft);font:inherit;text-decoration:underline;cursor:pointer}

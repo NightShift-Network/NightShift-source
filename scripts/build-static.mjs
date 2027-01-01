@@ -17,6 +17,13 @@ if (!positionals[0] || !values.plugins) throw new Error("Usage: npm run build:st
 const output = path.resolve(positionals[0]);
 const pluginStore = path.resolve(values.plugins);
 
+// Copies compare their own version with the published version.json.
+const { version, importantVersion } = JSON.parse(await fs.readFile(path.join(sourceRoot, "package.json"), "utf8"));
+for (const value of [version, importantVersion]) {
+  if (!/^\d+\.\d+\.\d+$/.test(value)) throw new Error("Set version and importantVersion in package.json to three numbers, like 1.2.0.");
+}
+if (importantVersion.localeCompare(version, "en", { numeric: true }) > 0) throw new Error("importantVersion in package.json cannot be newer than version.");
+
 const contains = (parent, child) => child === parent || child.startsWith(parent.endsWith(path.sep) ? parent : parent + path.sep);
 if (contains(sourceRoot, output) || contains(output, sourceRoot)) throw new Error("Choose a separate output folder, outside NightShift-source.");
 
@@ -75,6 +82,7 @@ for (const file of files) {
   }
   let text = await fs.readFile(source, "utf8");
   if (name === "index.html") text = text.replace("<head>", () => `<head>\n<script>(${checkLocation})();</script>`);
+  if (name === "updates.js") text = text.replace("__NIGHTSHIFT_VERSION__", version);
   text = text.replace('<script src="/wisp-config.js">', '<script src="/config.js"></script>$&');
   await write(name, await transformFile(name, text));
 }
@@ -92,6 +100,7 @@ for (const [folder, [from, names]] of Object.entries(runtime)) {
 for (const [name, content] of pluginFiles) await write(name, content);
 for (const name of ["README.md", "config.js", "vercel.json", "render.yaml"]) await write(name, await fs.readFile(path.join(sourceRoot, "static", name)));
 await write(".nojekyll", "");
+await write("version.json", `${JSON.stringify({ version, importantVersion })}\n`);
 const commit = execFileSync("git", ["rev-parse", "HEAD"], { cwd: sourceRoot, encoding: "utf8" });
 await write("SOURCE_COMMIT.txt", commit);
 console.log(`Built NightShift Static Edition from ${commit.trim()} into ${output}`);

@@ -88,6 +88,11 @@
             <input id="hero-address" type="text" placeholder="Search DuckDuckGo or enter an address" autocomplete="off" spellcheck="false" aria-label="Search the web or enter an address">
             <button type="submit" aria-label="Go"><span>Go</span><svg viewBox="0 0 24 24"><path d="M5 12h14m-6-6 6 6-6 6"/></svg></button>
           </form>
+          <div id="update-notice" class="update-notice" role="status" hidden>
+            <span>This copy of NightShift is missing an important update.</span>
+            <a href="nightshift://about">How to update</a>
+            <button id="update-dismiss" type="button">Dismiss</button>
+          </div>
         </div>
         <div class="quick-section">
           <div class="section-heading"><span>QUICK ACCESS</span><span class="heading-rule"></span><span class="section-count">04</span></div>
@@ -264,6 +269,7 @@
   <div id="toast" class="toast" role="status"></div>
   <script src="/scram/scramjet.js"></script>
   <script src="/controller/controller.api.js"></script>
+  <script src="/updates.js"></script>
   <script src="/wisp-connect.js"></script>
   <script src="/easter-eggs.js"></script>
   <script src="/app.js"></script>

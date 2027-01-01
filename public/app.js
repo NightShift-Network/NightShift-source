@@ -41,6 +41,7 @@
   const SECRET_TITLES = { "nightshift://moon": "Moon", "nightshift://secrets": "Secrets" };
   const easterEggs = window.NightShiftEasterEggs;
   const internalPage = document.querySelector("#internal-page");
+  const UPDATE_HELP_URL = "https://github.com/NightShift-Network/NightShift-static#updating";
   const INTERNAL_PAGES = ["history", "downloads", "bookmarks", "about", "privacy", "diagnostics", "shortcuts", "plugins", "help"];
   const INTERNAL_URLS = [INTERNAL_NEW_TAB, INTERNAL_SETTINGS, ...INTERNAL_PAGES.map(page => `nightshift://${page}`)];
   const INTERNAL_TITLES = {
@@ -1132,6 +1133,15 @@
       }).catch(() => addNote("Could not load the installed plugin list."));
     } else if (page === "about") {
       if (window.NightShiftWisp.isStatic) addNote("Static Edition: this copy runs entirely in your browser and connects to the Wisp server you choose.");
+      const updates = window.NightShiftUpdates.status();
+      if (updates.version) {
+        if (updates.state === "outdated") {
+          addRow("A newer version is available", `This copy is ${updates.version}. The newest is ${updates.latest}.`, UPDATE_HELP_URL, "How to update");
+          addNote("If this is your copy:\n• GitHub Pages: open your fork on GitHub and choose Sync fork.\n• Render, made with the Deploy button: open the site in Render and choose Manual Deploy.\n• Render, made from your own fork: choose Sync fork on GitHub.\nIf it belongs to someone else, let them know.");
+        } else {
+          addRow(`Version ${updates.version}`, { current: "This is the newest version.", unknown: "Could not check for a newer version. NightShift tries once a day.", off: "This site is always the newest version." }[updates.state]);
+        }
+      }
       addNote("NightShift routes web pages through the configured proxy connection. The project source and release notes are available here:");
       addNote("AI usage: NightShift is developed with the help of AI coding assistants (Anthropic's Claude Code). The maintainer directs the work, and commits made with its help are credited as co-authored.");
       addRow("NightShift source", "GitHub repository", "https://github.com/NightShift-Network/NightShift-source");
@@ -1144,6 +1154,7 @@
       easterEggs?.renderSecrets(list);
     } else if (page === "privacy") {
       addNote(`History, downloads, bookmarks, shortcuts, search preferences, cloaking options, and transport preferences are stored in this browser’s local storage. ${window.NightShiftAnalytics.state() === "on" ? "NightShift also counts usage with its own Umami analytics server. You can turn that off in Settings, under Privacy & safety." : "Usage stats are off, so nothing is sent to NightShift’s analytics server."} Browsing destinations are requested through the ${window.NightShiftWisp.isStatic ? "Wisp server you chose" : "NightShift server"}, which can see destination connection details. Avoid entering sensitive information unless you trust the server operator.`);
+      if (window.NightShiftUpdates.enabled) addNote("Once a day, this copy asks GitHub for NightShift’s newest version number. GitHub can see your IP address and this site’s address, but not what you browse.");
       addNote(sessionOnly
         ? "Session-only history is on: your history and downloads are kept in memory only and are never written to this browser. They clear when the tab closes."
         : "Turn on session-only history in Settings to keep history and downloads in memory only — useful on a shared machine. You can also set a panic key and clear browsing data from Settings.");
@@ -2429,6 +2440,21 @@
     sessionStorage.setItem("nightshift-autocloak-attempted", "1");
     openCloaked(favoriteCloakMode);
   }
+
+  // Shown on the new tab page only, so it never covers a website.
+  const updateNotice = document.querySelector("#update-notice");
+  updateNotice.querySelector("a").addEventListener("click", event => {
+    event.preventDefault();
+    navigate("nightshift://about");
+  });
+  document.querySelector("#update-dismiss").addEventListener("click", () => {
+    window.NightShiftUpdates.dismiss();
+    updateNotice.hidden = true;
+  });
+  window.NightShiftUpdates.ready.then(() => {
+    updateNotice.hidden = !window.NightShiftUpdates.status().important;
+    if (internalPage.dataset.renderedPage === "about") renderInternalPage("about");
+  });
 
   loadEnabledPlugins();
   easterEggs?.startSky(notify);

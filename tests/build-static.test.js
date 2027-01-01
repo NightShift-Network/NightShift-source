@@ -5,6 +5,7 @@ import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import vm from "node:vm";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 const build = (...args) => spawnSync(process.execPath, [path.join(root, "scripts/build-static.mjs"), ...args], { encoding: "utf8" });
@@ -35,7 +36,7 @@ const read = file => fs.readFile(path.join(site, file), "utf8");
 const exists = file => fs.access(path.join(site, file)).then(() => true, () => false);
 
 test("every file the site loads is there", async () => {
-  const wanted = ["index.html", "entertainment.html", "404.html", "app.js", "easter-eggs.js", "sw.js", "style.css", "config.js", "analytics.js", "wisp-config.js", "wisp-connect.js",
+  const wanted = ["index.html", "entertainment.html", "404.html", "app.js", "easter-eggs.js", "sw.js", "style.css", "config.js", "analytics.js", "wisp-config.js", "wisp-connect.js", "updates.js", "version.json",
     "scram/scramjet.js", "scram/scramjet.wasm", "controller/controller.api.js", "controller/controller.inject.js", "controller/controller.sw.js",
     "epoxy/index.js", "libcurl/index.js", ".nojekyll", "vercel.json", "render.yaml", "README.md", "SOURCE_COMMIT.txt", ".git/HEAD"];
   for (const file of wanted) assert.ok(await exists(file), file);
@@ -67,6 +68,14 @@ test("settings load before anything that depends on them", async () => {
     if (page === "index.html") assert.ok(wisp < analytics, page);
     assert.doesNotMatch(html, /umami/, page); // only analytics.js may load it
   }
+});
+
+test("a copy knows its own version", async () => {
+  const { version, importantVersion } = JSON.parse(await fs.readFile(path.join(root, "package.json"), "utf8"));
+  assert.deepEqual(JSON.parse(await read("version.json")), { version, importantVersion });
+  const window = { NightShiftWisp: { isStatic: true }, location: { hostname: "nightshift-network.github.io" } };
+  vm.runInNewContext(await read("updates.js"), { window });
+  assert.equal(window.NightShiftUpdates.status().version, version);
 });
 
 test("it refuses to overwrite the source", () => {

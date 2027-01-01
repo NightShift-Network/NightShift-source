@@ -39,6 +39,7 @@ New top-level server modules must also be added to the `COPY` line in `Dockerfil
 - `index.html` + `style.css` + `app.js` (~2400 lines) — the proxy UI: sidebar Browser/Play/Cloak sections, multi-tab browsing, address bar, bookmarks, history, downloads, find-in-page, quick switcher, settings, diagnostics, and plugins. State persists in `localStorage` (bookmarks, history capped at 500, downloads capped at 200, per-site transport prefs under `nightshift-site-transports`, plugin enable/disable, privacy/session-only, settings). `app.js` decodes the proxied frame's real destination out of its Scramjet URL to drive tab history/titles and in-frame Back/Forward.
 - `wisp-config.js` + `wisp-connect.js` — choose the Wisp server. They do nothing extra unless the static build's `/config.js` turns static mode on.
 - `analytics.js` — the only loader for Umami usage stats, which are off unless the owner opts in; honours the owner, the person and browser privacy signals. Never add a direct Umami tag.
+- `updates.js` — tells people when a static copy is out of date (see Releases and the update notice). Does nothing in the server edition or on the hosted site.
 - `easter-eggs.js` — hidden extras, loaded before `app.js` and by `404.html`. The pages in `SECRET_TITLES` (`nightshift://moon`, `nightshift://secrets`) are left out of every list on purpose; the rules are in `AGENTS.md`.
 - `sw.js` — Scramjet service worker. Routes same-origin Scramjet requests; proxies only static cross-origin subresources (image/font/audio/video/track) from active proxied frames; passes scripts/styles/workers/API calls **direct**. This direct path is what keeps the interactive-entertainment SDK working — preserve it.
 - `entertainment.html` — standalone full-page "Interactive Entertainment" catalog/player using LuminSDK in headless mode (custom UI, with a Scramjet-based browser fallback when the direct catalog fails). Independent of the main proxy UI.
@@ -53,6 +54,25 @@ New top-level server modules must also be added to the `COPY` line in `Dockerfil
 ## Source vs. distribution
 
 This repo (`NightShift-source`) is the readable canonical source. The published `NightShift-proxy`, `NightShift-static` and `nightshift-network.github.io` repos are **generated output** (the last one is the live site at https://nightshift-network.github.io; people fork `NightShift-static`) — obfuscated/minified to be harder for web filters to fingerprint. The Wisp backend for the static edition is a separate, hand-written repo, `NightShift-Network/ez2wisp`. Never hand-edit generated files or copy them back; make the change here and publish. Commit source changes before publishing so `SOURCE_COMMIT.txt` matches; pushing to `main` publishes, so only push work that is ready to go public.
+
+### Sibling projects
+
+These sit beside this folder in the maintainer's checkout. Each is its own repository with its own commits.
+
+- `../ez2wisp` — the Wisp server people run themselves. Pushing its `main` is its release, because people run it straight from GitHub.
+- `../NightShift-connect` — the setup guide at https://nightshift-network.github.io/connect/ (`NightShift-Network/connect`). Plain files, no build; pushing `main` puts it live. Its `vendor/wisp-config.js` is an exact copy of `public/wisp-config.js`: copy it again after changing that file.
+
+**Deploy to Render buttons** are in the ez2wisp README, `static/README.md` and the guide. They read `render.yaml` from the root of each published repository (`static/render.yaml` here). Keep `autoDeployTrigger: "off"`, or every push redeploys everyone's copy. ez2wisp asks for `EZ2WISP_KEY` instead of using Render's `generateValue`, whose values can contain `/`. Keep the warnings about Render's rules next to the buttons. When a change spans repositories, push the guide last so it never links to something that is not published yet.
+
+## Releases and the update notice
+
+Every push to `main` republishes, but people are told about an update only when `version` in `package.json` goes up. Ask the maintainer before raising it.
+
+- **Normal release:** `npm version minor --no-git-tag-version` (or `patch`), commit, push. Static copies then show it on the About page, and `setup.sh` tells owners of the server edition.
+- **Important release** (security, or something broken for everyone): also set `importantVersion` to the new version. Every static copy older than that shows visitors a notice on the new tab page, which they can dismiss. Otherwise leave `importantVersion` alone; it must never be newer than `version`.
+- README fixes and small changes need no new version.
+
+How it works: `build-static.mjs` puts the version into `updates.js` and writes `/version.json`. Static copies fetch that file from the `NightShift-static` repository through `raw.githubusercontent.com`, at most once a day. Don't point it at the hosted site, which would show NightShift's name to the visitor's network. `report_update` in `setup.sh` reads `package.json` from `NightShift-proxy`. Both stay silent if the check fails. The server edition must never make this request from a visitor's browser. Keep the Privacy page and `static/README.md` accurate if the request changes.
 
 ## Conventions
 

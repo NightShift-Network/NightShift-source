@@ -45,7 +45,7 @@ sudo ./setup.sh --logs
 sudo ./setup.sh --update
 ```
 
-`--update` fast-forwards the checkout and rebuilds the container; it requires a clean Git working tree. To remove the container and Nginx site, run `sudo ./setup.sh --remove`. Add `--delete-certificate` to remove its Let's Encrypt certificate too.
+When a newer version is out, `setup.sh` tells you the next time you run it. `--update` fast-forwards the checkout and rebuilds the container; it requires a clean Git working tree. To remove the container and Nginx site, run `sudo ./setup.sh --remove`. Add `--delete-certificate` to remove its Let's Encrypt certificate too.
 
 ### Password protection
 

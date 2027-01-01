@@ -1,6 +1,7 @@
 {
   "name": "nightshift-proxy",
   "version": "1.0.0",
+  "importantVersion": "1.0.0",
   "private": true,
   "type": "module",
   "scripts": {

@@ -644,6 +644,30 @@ remove_ssl_certificate() {
   fi
 }
 
+# Prints the version, or importantVersion, from package.json text on stdin.
+read_version() {
+  sed -nE "/^  \"$1\": *\"[0-9]+\\.[0-9]+\\.[0-9]+\",?\$/{s/.*: *\"([0-9.]+)\".*/\\1/p;q}"
+}
+
+# Tells the owner when a newer version is out. Says nothing if it cannot check.
+report_update() {
+  local own latest_package latest important newest
+  command -v curl >/dev/null 2>&1 || return 0
+  own="$(read_version version < "$SCRIPT_DIR/package.json")" || return 0
+  latest_package="$(curl -fsS --max-time 5 https://raw.githubusercontent.com/NightShift-Network/NightShift-proxy/main/package.json 2>/dev/null)" || return 0
+  latest="$(read_version version <<< "$latest_package")"
+  important="$(read_version importantVersion <<< "$latest_package")"
+  [[ -n $own && -n $latest && $own != "$latest" ]] || return 0
+  newest="$(printf '%s\n' "$own" "$latest" | sort -V | tail -n 1)"
+  [[ $newest == "$latest" ]] || return 0
+  echo "An update is available: NightShift $latest (you have $own)." >&2
+  if [[ -n $important && $own != "$important" && $(printf '%s\n' "$own" "$important" | sort -V | tail -n 1) == "$important" ]]; then
+    echo "It includes an important fix, so update as soon as you can." >&2
+  fi
+  echo "Install it with: sudo ./setup.sh --update" >&2
+  echo "" >&2
+}
+
 interactive_setup() {
   if [[ $INTERACTIVE != yes && ${#DOMAINS[@]} -eq 0 && -z $EMAIL && $YES != yes ]]; then
     if docker container inspect nightshift >/dev/null 2>&1 || [[ -f "$NGINX_SITE" || -f "$ENV_FILE" ]]; then
@@ -856,6 +880,10 @@ interactive_setup() {
   fi
   echo ""
 }
+
+case "$MODE" in
+  setup|start|stop|restart|auth|tor_status) report_update ;;
+esac
 
 if [[ $MODE == setup ]]; then
   if [[ $INTERACTIVE == yes ]]; then

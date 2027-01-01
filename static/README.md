@@ -73,7 +73,14 @@ When it is off, the analytics script is never loaded.
 
 ## Updating
 
-Open your fork on GitHub and choose **Sync fork**. Your `config.js` change is kept. If you changed other files, GitHub may report a conflict; don't choose to discard your commits unless you have saved a copy of `config.js`.
+The **About** page shows your version number, and says when a newer version is available.
+
+- **GitHub Pages, or Render from your own fork:** open your fork on GitHub and choose **Sync fork**.
+- **Render, from the Deploy button:** open your site in Render and choose **Manual Deploy**.
+
+To check, each visitor's browser asks GitHub for the newest version number at most once a day. GitHub can see the visitor's IP address and your site's address, but not what they browse. If an update fixes something important, the new tab page also shows visitors a notice they can dismiss.
+
+With **Sync fork**, your `config.js` change is kept. If you changed other files, GitHub may report a conflict; don't choose to discard your commits unless you have saved a copy of `config.js`.
 
 ## Different from the server version
 
