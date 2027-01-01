@@ -2,6 +2,8 @@ services:
   - type: web
     runtime: static
     name: nightshift
+    # Otherwise every release would redeploy every site made with the button.
+    autoDeployTrigger: "off"
     buildCommand: ""
     staticPublishPath: .
     headers:

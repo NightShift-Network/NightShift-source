@@ -18,7 +18,11 @@ A GitHub account has one `username.github.io` site. If you already use yours, co
 
 ### Render
 
-Fork this repository, then create a **Static Site** from your fork. Leave the build command empty and set the publish directory to `.`
+[![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/NightShift-Network/NightShift-static)
+
+Enter any name for the setup and approve it. You don't need a fork. Render picks your site's address. To update later, choose **Manual Deploy** in Render.
+
+To [set a Wisp server for everybody](#set-one-for-everybody-optional), you need your own copy of the files: fork this repository, then create a **Static Site** from your fork. Leave the build command empty and set the publish directory to `.`
 
 [Render's rules](https://render.com/acceptable-use) ban using it to get around network restrictions, so it could remove your site or suspend your account.
 
