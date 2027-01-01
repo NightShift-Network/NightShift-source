@@ -13,7 +13,7 @@ The two repositories serve different purposes: the source stays readable for dev
 
 **Try it: [nightshift-network.github.io](https://nightshift-network.github.io)**. Bring your own Wisp server; the site asks for its address.
 
-[NightShift-static](https://github.com/NightShift-Network/NightShift-static) runs entirely in the browser, so it works on GitHub Pages, Vercel, and Render static sites. It connects to any Wisp server. [ez2wisp](https://github.com/NightShift-Network/ez2wisp) runs one on a PC, laptop, or VPS with one command. Search suggestions and password protection need the server version.
+[NightShift-static](https://github.com/NightShift-Network/NightShift-static) runs entirely in the browser, so you can host it free on GitHub Pages or Render. It connects to any Wisp server. [ez2wisp](https://github.com/NightShift-Network/ez2wisp) runs one on a PC, laptop, or VPS with one command. Search suggestions and password protection need the server version.
 
 ## Deploy on a VPS
 

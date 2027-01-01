@@ -4,7 +4,7 @@
   const wisp = window.NightShiftWisp;
   if (!wisp.isStatic) return;
 
-  const HELP_URL = "https://github.com/NightShift-Network/ez2wisp";
+  const HELP_URL = "https://nightshift-network.github.io/connect/";
   const RECHECK_MS = 30_000;
   const dialog = document.createElement("dialog");
   dialog.className = "wisp-dialog";
@@ -17,7 +17,7 @@
       <div id="wisp-field">
         <label class="settings-label" for="wisp-input">Wisp address</label>
         <input id="wisp-input" class="settings-input" type="text" placeholder="wss://example.com/your-key/" autocomplete="off" autocapitalize="none" spellcheck="false">
-        <p class="settings-help">Need one? <a href="${HELP_URL}" target="_blank" rel="noopener noreferrer">Run your own with ez2wisp</a></p>
+        <p class="settings-help">Need one? <a href="${HELP_URL}" target="_blank" rel="noopener noreferrer">Set one up, step by step</a></p>
       </div>
       <p id="wisp-error" class="wisp-error" role="alert"></p>
       <div class="settings-actions">

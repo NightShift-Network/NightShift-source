@@ -53,6 +53,7 @@ Keep secrets and host-specific settings out of source control; use environment v
 
 - `public/wisp-config.js` picks the Wisp server (saved in this browser, then the preset in `config.js`), tests it, and reads `#wisp=` connect links. It must load before Umami so analytics never records a key. Get Wisp addresses only from `NightShiftWisp.current()`.
 - `public/wisp-connect.js` holds the connect window and the Settings section. A connect link must never be used until the person confirms it.
+- The connect window links to the setup guide at https://nightshift-network.github.io/connect/, kept by hand in `NightShift-Network/connect`. That repo's `vendor/wisp-config.js` is an exact copy of `public/wisp-config.js`; copy it again after changing the file.
 - Site owners edit `static/config.js` in their forks. Changing its `NIGHTSHIFT_STATIC` lines gives them merge conflicts, so add new settings as separate statements at the end.
 - Elements marked `data-static-only hidden` show only in the static edition, such as the "Static Edition" label.
 - Plugins come from `NightShiftWisp.pluginsUrl`. The static list is `/plugins/index.json`, because Vercel treats a root `api/` folder as server code. `search-suggestions` is left out because it needs `/api/suggest`.

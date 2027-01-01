@@ -1,6 +1,6 @@
 # NightShift Static Edition
 
-NightShift that runs entirely in the browser. Host it free on GitHub Pages, Vercel or Render, and connect it to a Wisp server.
+NightShift that runs entirely in the browser. Host it free on GitHub Pages or Render, and connect it to a Wisp server.
 
 **Try it first: [nightshift-network.github.io](https://nightshift-network.github.io)**
 
@@ -14,21 +14,29 @@ There is nothing to build. This repository is the finished site, generated from 
 2. In your fork, open **Settings > Pages**. Under **Branch**, choose `main` and `/ (root)`, then save.
 3. Wait a minute or two, then open `https://username.github.io`.
 
-A GitHub account has one `username.github.io` site. If you already use yours, connect a custom domain to a fork with any name, or use another host below.
-
-### Vercel
-
-Fork this repository, then import your fork in Vercel and deploy. Leave the build settings alone.
+A GitHub account has one `username.github.io` site. If you already use yours, connect a custom domain to a fork with any name, or see the other options below.
 
 ### Render
 
 Fork this repository, then create a **Static Site** from your fork. Leave the build command empty and set the publish directory to `.`
 
+[Render's rules](https://render.com/acceptable-use) ban using it to get around network restrictions, so it could remove your site or suspend your account.
+
+### Your own VPS
+
+If you have a VPS and a domain, use the [full version of NightShift](https://github.com/NightShift-Network/NightShift-proxy) instead. It includes its own server, so you can skip step 2, and it can ask for a password.
+
+### Other hosts
+
+**Check the rules first.** [Vercel](https://vercel.com/legal/acceptable-use-policy), [Netlify](https://www.netlify.com/legal/acceptable-use-policy/), and [Cloudflare](https://www.cloudflare.com/terms/) restrict proxies or VPNs. Browsing goes through your Wisp server and not through them, but they could still remove your site or close your account.
+
+Any static host works if it serves the site from the top of its address. Leave the build command empty and publish the repository's main folder. Settings for Vercel (`vercel.json`) are included.
+
 ## 2. Connect a Wisp server
 
 The site asks for a Wisp server the first time you open it. Paste an address that starts with `wss://`.
 
-Don't have one? [ez2wisp](https://github.com/NightShift-Network/ez2wisp) runs one on your PC, laptop or VPS with one command, and gives you a link that connects this site for you.
+Don't have one? Follow the [step-by-step guide](https://nightshift-network.github.io/connect/). It uses [ez2wisp](https://github.com/NightShift-Network/ez2wisp), which runs one on your PC, laptop or VPS with one command, and gives you a link that connects this site for you.
 
 You can change servers later in **Settings > Wisp server**. The choice is saved in your browser.
 
