@@ -53,7 +53,7 @@ Keep secrets and host-specific settings out of source control; use environment v
 `npm run build:static -- <output> --plugins <official-plugins folder>` generates `NightShift-static`: the transformed `public/` files, the runtime files the pages load, the official plugins, and the files in `static/`. The build adds `/config.js`, which sets `window.NIGHTSHIFT_STATIC`; that switches static mode on. Without it, `public/wisp-config.js` always returns this server's `/wisp/`, so never add a `config.js` to `public/`.
 
 - `public/wisp-config.js` picks the Wisp server (saved in this browser, then the preset in `config.js`), tests it, and reads `#wisp=` connect links. It must load before Umami so analytics never records a key. Get Wisp addresses only from `NightShiftWisp.current()`.
-- `public/wisp-connect.js` holds the connect window and the Settings section. A connect link must never be used until the person confirms it.
+- `public/wisp-connect.js` holds the connect window and the Settings section. A connect link must never be used until the person confirms it. Servers on `onrender.com` may be asleep, so it shows a "Waking up" notice and retries for 90 seconds before calling them unreachable.
 - The connect window links to the setup guide at https://nightshift-network.github.io/connect/, kept by hand in `NightShift-Network/connect`. That repo's `vendor/wisp-config.js` is an exact copy of `public/wisp-config.js`; copy it again after changing the file.
 - Site owners edit `static/config.js` in their forks. Changing its `NIGHTSHIFT_STATIC` lines gives them merge conflicts, so add new settings as separate statements at the end.
 - Elements marked `data-static-only hidden` show only in the static edition, such as the "Static Edition" label.
